@@ -5,6 +5,7 @@ export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get("code");
   const loginUrl = new URL("/perfil", request.url);
 
+  const failureUrl = new URL("/login?error=auth", request.url);
   if (!code) return NextResponse.redirect(failureUrl);
 
   const response = NextResponse.redirect(loginUrl);
