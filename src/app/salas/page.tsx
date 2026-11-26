@@ -4,7 +4,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getSupabase } from "@/lib/supabase/server";
-import { obtenerPeliculasCompartidas } from "@/lib/tmdb/cartelera";
 import { obtenerPlataformas } from "@/lib/tmdb/providers";
 import Loading from "../loading";
 import { crearSala, entrar, guardarPlataformas } from "./actions";
@@ -15,7 +14,7 @@ type Props = {
   searchParams: Promise<{
     sala?: string;
     error?: string;
-    pagina?: string;
+    editar?: string;
   }>;
 };
 
@@ -58,49 +57,31 @@ async function ContenidoSalas({ searchParams }: Props) {
   const room = rooms.find((item) => item.id === query.sala);
 
   if (room) {
-    const plataformas = room.guest_id
-      ? await obtenerPlataformas(codigoPais).catch((error: unknown) => {
-          console.error("No se pudieron cargar las plataformas:", error);
-          return [];
-        })
-      : [];
-
     const { data: preferencias, error: errorPreferencias } = await supabase
       .from("room_preferences")
-      .select("user_id, country_code, provider_ids")
+      .select("user_id, provider_ids")
       .eq("room_id", room.id);
 
     if (errorPreferencias) {
       throw new Error("No se pudieron cargar las selecciones de la sala.");
     }
 
-    const anfitrion = preferencias.find(
-      (fila) => fila.user_id === room.owner_id,
-    );
-    const invitado = preferencias.find(
-      (fila) => fila.user_id === room.guest_id,
-    );
-    const soyAnfitrion = user.id === room.owner_id;
-    const miSeleccion = soyAnfitrion ? anfitrion : invitado;
-    const parejaLista = Boolean(soyAnfitrion ? invitado : anfitrion);
+    const parejaId = user.id === room.owner_id ? room.guest_id : room.owner_id;
+    const miSeleccion = preferencias.find((fila) => fila.user_id === user.id);
+    const parejaLista = preferencias.some((fila) => fila.user_id === parejaId);
+    const ambosListos = Boolean(room.guest_id && miSeleccion && parejaLista);
+    const editandoPlataformas = query.editar === "1";
 
-    const paginaSolicitada = Number(query.pagina ?? 1);
-    const pagina =
-      Number.isInteger(paginaSolicitada) &&
-      paginaSolicitada >= 1 &&
-      paginaSolicitada <= 500
-        ? paginaSolicitada
-        : 1;
+    if (ambosListos && !editandoPlataformas && !query.error) {
+      redirect(`/salas/${room.id}/cartelera`);
+    }
 
-    const cartelera =
-      anfitrion && invitado
-        ? await obtenerPeliculasCompartidas(anfitrion, invitado, pagina).catch(
-            (error: unknown) => {
-              console.error("No se pudo cargar la cartelera:", error);
-              return null;
-            },
-          )
-        : undefined;
+    const plataformas = room.guest_id
+      ? await obtenerPlataformas(codigoPais).catch((error: unknown) => {
+          console.error("No se pudieron cargar las plataformas:", error);
+          return [];
+        })
+      : [];
 
     return (
       <main className="min-h-dvh bg-[#151319] px-5 py-10 text-white">
@@ -112,110 +93,6 @@ async function ContenidoSalas({ searchParams }: Props) {
           <h1 className="mt-6 text-3xl font-bold">
             Sala {room.invite_code.slice(-4)}
           </h1>
-
-          {cartelera !== undefined && (
-            <section aria-labelledby="cartelera-titulo" className="mt-8">
-              <h2 id="cartelera-titulo" className="text-2xl font-bold">
-                Películas para los dos
-              </h2>
-
-              {cartelera === null ? (
-                <p role="alert" className="mt-3 text-sm text-red-300">
-                  No pudimos cargar la cartelera. Recarga la página para volver
-                  a intentar.
-                </p>
-              ) : (
-                <>
-                  {cartelera.peliculas.length === 0 && (
-                    <p className="mt-3 text-sm text-zinc-300">
-                      {cartelera.hayMas
-                        ? "Esta página no tiene coincidencias. Prueba la siguiente."
-                        : "No encontramos coincidencias en esta página."}
-                    </p>
-                  )}
-
-                  {cartelera.peliculas.length > 0 && (
-                    <div className="mt-4 grid grid-cols-2 gap-4">
-                      {cartelera.peliculas.map((pelicula) => {
-                        const misServicios = soyAnfitrion
-                          ? pelicula.plataformasAnfitrion
-                          : pelicula.plataformasInvitado;
-
-                        const serviciosPareja = soyAnfitrion
-                          ? pelicula.plataformasInvitado
-                          : pelicula.plataformasAnfitrion;
-
-                        return (
-                          <article key={pelicula.id} className="min-w-0">
-                            {pelicula.poster ? (
-                              <Image
-                                src={`https://image.tmdb.org/t/p/w342${pelicula.poster}`}
-                                alt=""
-                                width={342}
-                                height={513}
-                                unoptimized
-                                className="aspect-[2/3] w-full rounded-xl object-cover"
-                              />
-                            ) : (
-                              <div
-                                aria-hidden="true"
-                                className="aspect-[2/3] rounded-xl bg-white/5"
-                              />
-                            )}
-
-                            <h3 className="mt-2 font-semibold">
-                              {pelicula.titulo}
-                            </h3>
-                            <p className="mt-1 text-xs text-zinc-300">
-                              <strong>Tú:</strong>{" "}
-                              {misServicios
-                                .map((servicio) => servicio.provider_name)
-                                .join(", ")}
-                            </p>
-                            <p className="mt-1 text-xs text-zinc-300">
-                              <strong>Tu pareja:</strong>{" "}
-                              {serviciosPareja
-                                .map((servicio) => servicio.provider_name)
-                                .join(", ")}
-                            </p>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {(pagina > 1 || cartelera.hayMas) && (
-                    <nav
-                      aria-label="Páginas de la cartelera"
-                      className="mt-5 flex gap-4"
-                    >
-                      {pagina > 1 && (
-                        <Link
-                          href={`/salas?sala=${room.id}&pagina=${pagina - 1}`}
-                          className="py-2 text-[#ff907e]"
-                        >
-                          ← Anterior
-                        </Link>
-                      )}
-
-                      {cartelera.hayMas && (
-                        <Link
-                          href={`/salas?sala=${room.id}&pagina=${pagina + 1}`}
-                          className="ml-auto py-2 text-[#ff907e]"
-                        >
-                          Siguiente →
-                        </Link>
-                      )}
-                    </nav>
-                  )}
-
-                  <p className="mt-3 text-xs text-zinc-400">
-                    Disponibilidad de JustWatch vía TMDB.
-                  </p>
-                </>
-              )}
-            </section>
-          )}
 
           {room.guest_id ? (
             <form action={guardarPlataformas}>
@@ -303,7 +180,7 @@ async function ContenidoSalas({ searchParams }: Props) {
               )}
 
               <p role="status" className="mt-4 text-sm text-zinc-300">
-                {miSeleccion && parejaLista
+                {ambosListos
                   ? "Los dos están listos."
                   : miSeleccion
                     ? "Tu selección se guardó. Esperando a tu pareja…"
