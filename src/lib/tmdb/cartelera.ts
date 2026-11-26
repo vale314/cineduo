@@ -1,13 +1,16 @@
 import "server-only";
 
+export type TipoCatalogo = "movie" | "tv";
+
 type Preferencias = {
   country_code: "MX" | "US";
   provider_ids: number[];
 };
 
-type PeliculaTMDB = {
+type TituloTMDB = {
   id: number;
-  title: string;
+  title?: string;
+  name?: string;
   poster_path: string | null;
   genre_ids: number[];
 };
@@ -19,16 +22,11 @@ type PlataformaTMDB = {
 
 type DisponibilidadTMDB = {
   results: Partial<
-    Record<
-      Preferencias["country_code"],
-      {
-        flatrate?: PlataformaTMDB[];
-      }
-    >
+    Record<Preferencias["country_code"], { flatrate?: PlataformaTMDB[] }>
   >;
 };
 
-async function consultarTMDB<T>(ruta: string) {
+async function consultarTMDB<T>(ruta: string): Promise<T> {
   const token = process.env.TMDB_READ_ACCESS_TOKEN;
   if (!token) throw new Error("Falta TMDB_READ_ACCESS_TOKEN en .env.local");
 
@@ -44,63 +42,163 @@ async function consultarTMDB<T>(ruta: string) {
   return (await respuesta.json()) as T;
 }
 
-export async function obtenerPeliculasCompartidas(
+export async function obtenerGeneros(tipo: TipoCatalogo) {
+  const { genres } = await consultarTMDB<{
+    genres: { id: number; name: string }[];
+  }>(`/genre/${tipo}/list?language=es-MX`);
+
+  return genres;
+}
+
+export async function obtenerTitulosCompartidos(
   anfitrion: Preferencias,
   invitado: Preferencias,
+  tipo: TipoCatalogo,
   pagina = 1,
+  generoId?: number,
+  busqueda = "",
 ) {
   if (!anfitrion.provider_ids.length || !invitado.provider_ids.length) {
-    return { peliculas: [], hayMas: false };
+    return { titulos: [], hayMas: false };
   }
 
   const filtros = new URLSearchParams({
     language: "es-MX",
-    watch_region: anfitrion.country_code,
-    with_watch_providers: anfitrion.provider_ids.join("|"),
-    with_watch_monetization_types: "flatrate",
-    sort_by: "popularity.desc",
     page: String(pagina),
   });
 
+  const ruta = busqueda ? `/search/${tipo}` : `/discover/${tipo}`;
+
+  if (busqueda) {
+    filtros.set("query", busqueda);
+    filtros.set("include_adult", "false");
+  } else {
+    filtros.set("watch_region", anfitrion.country_code);
+    filtros.set("with_watch_providers", anfitrion.provider_ids.join("|"));
+    filtros.set("with_watch_monetization_types", "flatrate");
+    filtros.set("sort_by", "popularity.desc");
+    if (generoId) filtros.set("with_genres", String(generoId));
+  }
+
   const { results, total_pages } = await consultarTMDB<{
-    results: PeliculaTMDB[];
+    results: TituloTMDB[];
     total_pages: number;
-  }>(`/discover/movie?${filtros}`);
+  }>(`${ruta}?${filtros}`);
 
+  const candidatos =
+    busqueda && generoId
+      ? results.filter((item) => item.genre_ids?.includes(generoId))
+      : results;
   const idsAnfitrion = new Set(anfitrion.provider_ids);
-  const idsInvitado = new Set(invitado.provider_ids);
-
   const coincidencias = await Promise.all(
-    results.map(async (pelicula) => {
-      const { results: porPais } = await consultarTMDB<DisponibilidadTMDB>(
-        `/movie/${pelicula.id}/watch/providers`,
+    candidatos.map(async (item) => {
+      const plataformas = await obtenerPlataformasCompartidas(
+        anfitrion,
+        invitado,
+        tipo,
+        item.id,
       );
 
-      const plataformasAnfitrion = (
-        porPais[anfitrion.country_code]?.flatrate ?? []
-      ).filter((servicio) => idsAnfitrion.has(servicio.provider_id));
-
-      const plataformasInvitado = (
-        porPais[invitado.country_code]?.flatrate ?? []
-      ).filter((servicio) => idsInvitado.has(servicio.provider_id));
-
-      if (!plataformasAnfitrion.length || !plataformasInvitado.length) {
-        return null;
-      }
+      if (!plataformas) return null;
 
       return {
-        id: pelicula.id,
-        titulo: pelicula.title,
-        poster: pelicula.poster_path,
-        generos: pelicula.genre_ids,
-        plataformasAnfitrion,
-        plataformasInvitado,
+        id: item.id,
+        titulo: item.title || item.name || "Sin título",
+        poster: item.poster_path,
+        generos: item.genre_ids,
+        ...plataformas,
       };
     }),
   );
 
   return {
-    peliculas: coincidencias.filter((pelicula) => pelicula !== null),
+    titulos: coincidencias.filter((item) => item !== null),
     hayMas: pagina < Math.min(total_pages, 500),
+  };
+}
+
+async function obtenerPlataformasCompartidas(
+  anfitrion: Preferencias,
+  invitado: Preferencias,
+  tipo: TipoCatalogo,
+  id: number,
+) {
+  const { results: porPais } = await consultarTMDB<DisponibilidadTMDB>(
+    `/${tipo}/${id}/watch/providers`,
+  );
+
+  function plataformasDe(persona: Preferencias) {
+    return (porPais[persona.country_code]?.flatrate ?? []).filter((servicio) =>
+      persona.provider_ids.includes(servicio.provider_id),
+    );
+  }
+
+  const plataformasAnfitrion = plataformasDe(anfitrion);
+  const plataformasInvitado = plataformasDe(invitado);
+
+  if (!plataformasAnfitrion.length || !plataformasInvitado.length) {
+    return null;
+  }
+
+  return { plataformasAnfitrion, plataformasInvitado };
+}
+
+type VideoTMDB = {
+  site: string;
+  type: string;
+  key: string;
+  official: boolean;
+};
+
+type FichaTMDB = Pick<TituloTMDB, "title" | "name" | "poster_path"> & {
+  overview?: string;
+  videos?: { results: VideoTMDB[] };
+};
+
+function elegirTrailer(videos: VideoTMDB[]) {
+  const trailers = videos.filter(
+    (video) => video.site === "YouTube" && video.type === "Trailer",
+  );
+
+  return trailers.find((video) => video.official) ?? trailers[0];
+}
+
+export async function obtenerFichaCompartida(
+  anfitrion: Preferencias,
+  invitado: Preferencias,
+  tipo: TipoCatalogo,
+  id: number,
+) {
+  const plataformas = await obtenerPlataformasCompartidas(
+    anfitrion,
+    invitado,
+    tipo,
+    id,
+  );
+  if (!plataformas) return null;
+
+  const ruta = `/${tipo}/${id}`;
+  const ficha = await consultarTMDB<FichaTMDB>(
+    `${ruta}?language=es-MX&append_to_response=videos`,
+  );
+
+  let trailer = elegirTrailer(ficha.videos?.results ?? []);
+
+  if (!trailer) {
+    const videos = await consultarTMDB<{ results: VideoTMDB[] }>(
+      `${ruta}/videos?language=en-US`,
+    ).catch(() => null);
+
+    trailer = elegirTrailer(videos?.results ?? []);
+  }
+
+  return {
+    titulo: ficha.title || ficha.name || "Sin título",
+    poster: ficha.poster_path,
+    sinopsis: ficha.overview?.trim() || null,
+    trailerUrl: trailer
+      ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailer.key)}`
+      : null,
+    ...plataformas,
   };
 }
