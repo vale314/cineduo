@@ -1,69 +1,78 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 
-export default function Home() {
+import portada from "../../public/cineduo-portada.png";
+
+const description =
+  "Encuentren películas y series disponibles para los dos, aunque estén en países distintos.";
+
+export const metadata: Metadata = {
+  title: "CineDuo · Coming soon",
+  description,
+};
+
+export default function HomePage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="relative isolate min-h-svh bg-black text-white">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96"
+        style={{
+          backgroundImage: `
+            radial-gradient(circle at 24% 9%, #f58b9599 1px, transparent 2.8px),
+            radial-gradient(circle at 74% 10%, #ffffff59 0.5px, transparent 1.8px),
+            radial-gradient(circle at 53% 16%, #ffffff55 0.5px, transparent 1.8px),
+            radial-gradient(circle at 11% 23%, #ffffff59 0.5px, transparent 1.8px),
+            radial-gradient(circle at 89% 32%, #f58b9599 1px, transparent 2.8px),
+            radial-gradient(circle at 93% 49%, #ffffff55 0.5px, transparent 1.8px),
+            radial-gradient(ellipse 68% 92% at 45% 0%, #4b1117 0%, #28070b 48%, transparent 100%)
+          `,
+        }}
+      />
+
+      <div className="mx-auto flex min-h-svh max-w-xl flex-col px-5 pt-12 pb-10 lg:max-w-7xl lg:px-12">
+        <header>
+          <span className="text-2xl leading-none font-bold tracking-[-0.06em]">
+            Cine<span className="text-[#eb535a]">Duo</span>
+          </span>
+        </header>
+
+        <main className="mt-10 grid gap-7 lg:mt-0 lg:flex-1 lg:grid-cols-2 lg:content-center lg:items-center lg:gap-14 lg:py-10">
+          <div>
+            <p
+              lang="en"
+              className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-[#eb535a] uppercase"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+              <span
+                aria-hidden="true"
+                className="size-1.5 rounded-full bg-current"
+              />
+              Coming soon
+            </p>
+
+            <h1 className="mt-4 text-4xl leading-[1.04] font-bold tracking-[-0.05em] sm:text-5xl lg:text-6xl xl:text-7xl">
+              <span className="block">Dos países.</span>
+              <span className="block">Una peli.</span>
+            </h1>
+
+            <p className="mt-4 max-w-[38ch] text-sm leading-relaxed text-zinc-300 sm:text-base lg:text-lg">
+              {description}
+            </p>
+          </div>
+
+          <div className="min-w-0 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
             <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+              src={portada}
+              alt="Una pareja abrazada al atardecer, envuelta en las banderas de México y Estados Unidos."
+              className="block h-auto w-full"
+              sizes="(min-width: 1280px) 564px, (min-width: 1024px) calc(50vw - 76px), (min-width: 576px) 536px, calc(100vw - 40px)"
+              placeholder="blur"
+              loading="eager"
+              fetchPriority="high"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
