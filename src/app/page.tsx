@@ -3,12 +3,41 @@ import Image from "next/image";
 
 import portada from "../../public/cineduo-portada.png";
 
+const title = "CineDuo - Dos países, una peli";
 const description =
   "Encuentren películas y series disponibles para los dos, aunque estén en países distintos.";
 
+const productionDomain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const siteUrl = productionDomain
+  ? `https://${productionDomain}`
+  : "http://localhost:3000";
+
+const shareImage = {
+  url: "/cineduo-compartir.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Pareja abrazada al atardecer con las banderas de México y Estados Unidos.",
+};
+
 export const metadata: Metadata = {
-  title: "CineDuo · Coming soon",
+  metadataBase: new URL(siteUrl),
+  title: { absolute: title },
   description,
+  openGraph: {
+    type: "website",
+    locale: "es_MX",
+    siteName: "CineDuo",
+    url: "/",
+    title,
+    description,
+    images: [shareImage],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title,
+    description,
+    images: [shareImage],
+  },
 };
 
 export default function HomePage() {
