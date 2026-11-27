@@ -64,13 +64,32 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const regreso =
+        process.env.NEXT_PUBLIC_AUTH_REDIRECT_URL?.trim() ||
+        `${window.location.origin}/auth/callback`;
+
+      const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/auth/callback` },
+        options: {
+          redirectTo: regreso,
+          skipBrowserRedirect: true,
+        },
       });
 
       if (error) throw error;
-    } catch {
+      if (!data.url)
+        throw new Error("Supabase no devolvió la dirección de Google.");
+
+      const direccion = new URL(data.url);
+
+      window.alert(
+        `Proyecto: ${direccion.hostname}\n\n` +
+          `Regreso enviado: ${direccion.searchParams.get("redirect_to")}`,
+      );
+
+      window.location.assign(data.url);
+    } catch (error) {
+      console.error("Error al iniciar sesión:", error);
       setError("No pudimos abrir Google. Inténtalo otra vez.");
       setLoading(false);
     }

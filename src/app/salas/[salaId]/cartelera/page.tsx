@@ -168,6 +168,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
           ficha={ficha}
           soyAnfitrion={soyAnfitrion}
           rutaResultados={rutaResultados}
+          salaId={salaId}
         />
       </>
     );
@@ -447,85 +448,185 @@ type FichaTituloProps = {
   ficha: Awaited<ReturnType<typeof obtenerFichaCompartida>> | undefined;
   soyAnfitrion: boolean;
   rutaResultados: string;
+  salaId: string;
 };
 
 function FichaTitulo({
   ficha,
   soyAnfitrion,
   rutaResultados,
+  salaId,
 }: FichaTituloProps) {
+  const posterUrl = ficha?.poster
+    ? `https://image.tmdb.org/t/p/w342${ficha.poster}`
+    : null;
+
+  const trailerId = ficha?.trailerUrl
+    ? new URL(ficha.trailerUrl).searchParams.get("v")
+    : null;
+
+  const trailerEmbedUrl =
+    trailerId && /^[A-Za-z0-9_-]{11}$/.test(trailerId)
+      ? `https://www.youtube-nocookie.com/embed/${trailerId}`
+      : null;
+
+  const plataformas = ficha
+    ? [
+        {
+          persona: "Tú",
+          servicios: soyAnfitrion
+            ? ficha.plataformasAnfitrion
+            : ficha.plataformasInvitado,
+        },
+        {
+          persona: "Tu pareja",
+          servicios: soyAnfitrion
+            ? ficha.plataformasInvitado
+            : ficha.plataformasAnfitrion,
+        },
+      ]
+    : [];
+
   return (
-    <main className="min-h-dvh bg-[#151319] px-5 py-8 text-white sm:px-8">
-      <div className="mx-auto max-w-3xl">
+    <main className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-5 text-white sm:px-8 sm:pt-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] overflow-hidden"
+      >
+        {posterUrl && (
+          <Image
+            src={posterUrl}
+            alt=""
+            width={342}
+            height={513}
+            unoptimized
+            className="absolute inset-0 h-full w-full scale-110 object-cover object-top opacity-35 blur-2xl"
+          />
+        )}
+
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage:
+              "linear-gradient(180deg, #0003 0%, transparent 35%, #000 100%), radial-gradient(ellipse at 50% 0%, #580b17b3 0%, transparent 72%)",
+          }}
+        />
+      </div>
+
+      <div className="mx-auto w-full max-w-4xl">
+        <EncabezadoCartelera>
+          <Link
+            href={`/salas/${salaId}/cartelera#inicio-cartelera`}
+            aria-label="CineDuo, inicio de la cartelera"
+            className="rounded-md text-2xl font-extrabold tracking-[-0.07em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
+          >
+            Cine<span className="text-[#ff4354]">Duo</span>
+          </Link>
+
+          <MenuCuenta salaId={salaId} />
+        </EncabezadoCartelera>
         <Link
           href={rutaResultados}
-          className="inline-flex min-h-11 items-center text-sm font-semibold text-[#ff907e]"
+          className="inline-flex min-h-11 items-center mt-3 gap-2 rounded-xl border border-white/10 bg-black/70 px-3 text-sm font-semibold text-[#ff6474] hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474]"
         >
-          ← Volver a la cartelera
+          <span aria-hidden="true">←</span>
+          Volver a la cartelera
         </Link>
 
         {ficha ? (
-          <article className="mt-5 grid gap-6 sm:grid-cols-[12rem_1fr]">
-            {ficha.poster && (
-              <Image
-                src={`https://image.tmdb.org/t/p/w342${ficha.poster}`}
-                alt={`Póster de ${ficha.titulo}`}
-                width={342}
-                height={513}
-                unoptimized
-                className="w-36 rounded-2xl sm:w-full"
-              />
-            )}
+          <article className="mt-7">
+            <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:items-end sm:gap-8 sm:text-left">
+              {posterUrl && (
+                <Image
+                  src={posterUrl}
+                  alt={`Póster de ${ficha.titulo}`}
+                  width={342}
+                  height={513}
+                  unoptimized
+                  className="aspect-[2/3] w-36 shrink-0 rounded-2xl border border-white/15 object-cover shadow-[0_18px_48px_#0009] sm:w-48"
+                />
+              )}
 
-            <div className={ficha.poster ? undefined : "sm:col-span-2"}>
-              <h1 className="text-3xl font-bold tracking-tight">
-                {ficha.titulo}
-              </h1>
+              <div className="min-w-0">
+                <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
+                  {ficha.titulo}
+                </h1>
+              </div>
+            </div>
 
-              <p className="mt-4 leading-relaxed text-zinc-300">
-                {ficha.sinopsis ?? "No hay una sinopsis disponible."}
-              </p>
+            {ficha.trailerUrl && (
+              <section aria-labelledby="ficha-trailer" className="mt-8">
+                <h2 id="ficha-trailer" className="text-lg font-bold">
+                  Tráiler
+                </h2>
 
-              <h2 className="mt-6 text-lg font-semibold">Dónde verlo</h2>
-              <ul className="mt-2 space-y-2 rounded-xl border border-zinc-700 bg-white/5 p-4 text-sm">
-                <li>
-                  <strong>Tú:</strong>{" "}
-                  {(soyAnfitrion
-                    ? ficha.plataformasAnfitrion
-                    : ficha.plataformasInvitado
-                  )
-                    .map((servicio) => servicio.provider_name)
-                    .join(", ")}
-                </li>
-                <li>
-                  <strong>Tu pareja:</strong>{" "}
-                  {(soyAnfitrion
-                    ? ficha.plataformasInvitado
-                    : ficha.plataformasAnfitrion
-                  )
-                    .map((servicio) => servicio.provider_name)
-                    .join(", ")}
-                </li>
-              </ul>
+                {trailerEmbedUrl && (
+                  <div className="mt-3 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
+                    <iframe
+                      src={`${trailerEmbedUrl}?playsinline=1`}
+                      title={`Tráiler de ${ficha.titulo}`}
+                      loading="lazy"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allow="encrypted-media; picture-in-picture; fullscreen"
+                      allowFullScreen
+                      className="block aspect-video min-h-[200px] w-full"
+                    />
+                  </div>
+                )}
 
-              {ficha.trailerUrl && (
                 <a
                   href={ficha.trailerUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-[#ff907e] px-4 text-sm font-semibold text-zinc-950"
+                  className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#ff6474]"
                 >
-                  Ver tráiler en YouTube
+                  Abrir en YouTube
                 </a>
-              )}
+              </section>
+            )}
 
-              <p className="mt-5 text-xs text-zinc-400">
-                Disponibilidad de JustWatch vía TMDB.
-              </p>
+            <div className="mt-8 grid gap-7 border-t border-zinc-900 pt-6 md:grid-cols-[minmax(0,1fr)_17rem] md:gap-8">
+              <section aria-labelledby="ficha-sinopsis">
+                <h2 id="ficha-sinopsis" className="text-lg font-bold">
+                  Sinopsis
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-300 sm:text-base">
+                  {ficha.sinopsis ?? "No hay una sinopsis disponible."}
+                </p>
+              </section>
+
+              <section aria-labelledby="ficha-disponibilidad">
+                <h2 id="ficha-disponibilidad" className="text-lg font-bold">
+                  Dónde verlo
+                </h2>
+
+                <dl className="mt-3 divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-950 px-4">
+                  {plataformas.map(({ persona, servicios }) => (
+                    <div
+                      key={persona}
+                      className="grid grid-cols-[5rem_minmax(0,1fr)] items-start gap-3 py-3.5 text-sm"
+                    >
+                      <dt className="font-semibold text-white">{persona}</dt>
+                      <dd className="break-words text-zinc-300">
+                        {servicios
+                          .map((servicio) => servicio.provider_name)
+                          .join(", ")}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <p className="mt-3 text-xs text-zinc-500">
+                  Disponibilidad de JustWatch vía TMDB.
+                </p>
+              </section>
             </div>
           </article>
         ) : (
-          <p role="status" className="mt-5 text-zinc-300">
+          <p
+            role={ficha === null ? "status" : "alert"}
+            className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-300"
+          >
             {ficha === null
               ? "Este título ya no aparece incluido para los dos."
               : "No pudimos cargar la ficha. Recarga la página para volver a intentar."}

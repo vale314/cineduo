@@ -184,12 +184,16 @@ export async function obtenerFichaCompartida(
 
   let trailer = elegirTrailer(ficha.videos?.results ?? []);
 
-  if (!trailer) {
+  if (!trailer?.official) {
     const videos = await consultarTMDB<{ results: VideoTMDB[] }>(
       `${ruta}/videos?language=en-US`,
     ).catch(() => null);
 
-    trailer = elegirTrailer(videos?.results ?? []);
+    const alternativa = elegirTrailer(videos?.results ?? []);
+
+    if (alternativa?.official || !trailer) {
+      trailer = alternativa;
+    }
   }
 
   return {
