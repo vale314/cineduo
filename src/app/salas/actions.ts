@@ -84,6 +84,7 @@ export async function guardarPlataformas(form: FormData) {
       user_id: user.id,
       country_code: pais,
       provider_ids: ids,
+      is_ready: true,
     },
     { onConflict: "room_id,user_id" },
   );
@@ -91,6 +92,36 @@ export async function guardarPlataformas(form: FormData) {
   if (error) {
     console.error("No se pudo guardar la selección:", error.code);
     redirect(`${destino}&error=guardar`);
+  }
+
+  revalidatePath("/salas");
+  redirect(destino);
+}
+
+export async function regresarASeleccion(form: FormData) {
+  const salaId = String(form.get("sala") ?? "");
+
+  if (!/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(salaId)) {
+    redirect("/salas");
+  }
+
+  const destino = `/salas?sala=${salaId}`;
+  const supabase = await getSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  const { error } = await supabase
+    .from("room_preferences")
+    .update({ is_ready: false })
+    .eq("room_id", salaId)
+    .eq("user_id", user.id);
+
+  if (error) {
+    console.error("No se pudo volver a la selección:", error.code);
+    redirect(`${destino}&error=regresar`);
   }
 
   revalidatePath("/salas");

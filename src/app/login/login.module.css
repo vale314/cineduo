@@ -1,0 +1,194 @@
+.pantalla {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  overflow: hidden;
+  padding: max(32px, env(safe-area-inset-top))
+    max(24px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom))
+    max(24px, env(safe-area-inset-left));
+  background: #000;
+  color: #fff;
+}
+
+.ambiente {
+  position: absolute;
+  z-index: -1;
+  inset: -24px;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse clamp(220px, 48vw, 560px) clamp(220px, 40vh, 420px) at 50% 38%,
+    #530811 0%,
+    #240307 42%,
+    #0000 82%
+  );
+  transform: translate3d(var(--fondo-x, 0px), var(--fondo-y, 0px), 0);
+  transition: transform 380ms ease-out;
+}
+
+.estrellas {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(#000 10%, #000 43%, #0000 88%);
+}
+
+.estrellas::before,
+.estrellas::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.estrellas::before {
+  background:
+    radial-gradient(circle at 12% 16%, #fff9 1px, #fff0 1.9px),
+    radial-gradient(circle at 23% 31%, #fff7 0.8px, #fff0 1.8px),
+    radial-gradient(circle at 34% 12%, #fff6 0.7px, #fff0 1.6px),
+    radial-gradient(circle at 47% 23%, #fff9 1px, #fff0 1.9px),
+    radial-gradient(circle at 64% 15%, #fff7 0.8px, #fff0 1.8px),
+    radial-gradient(circle at 82% 26%, #fff9 1px, #fff0 1.9px),
+    radial-gradient(circle at 93% 42%, #fff7 0.8px, #fff0 1.8px),
+    radial-gradient(circle at 9% 52%, #fff8 0.9px, #fff0 1.8px),
+    radial-gradient(circle at 73% 62%, #fff8 0.9px, #fff0 1.8px),
+    radial-gradient(circle at 26% 67%, #fff6 0.7px, #fff0 1.6px);
+  animation: deriva 20s ease-in-out infinite alternate;
+}
+
+.estrellas::after {
+  background:
+    radial-gradient(circle at 19% 42%, #ff6d7b 1px, #ff405830 3px, #0000 6px),
+    radial-gradient(circle at 71% 33%, #ffd3d8 1px, #ff405830 3px, #0000 6px),
+    radial-gradient(circle at 89% 15%, #ff8995 0.8px, #ff405820 3px, #0000 5px),
+    radial-gradient(circle at 61% 66%, #ff8995 0.8px, #ff405820 3px, #0000 5px);
+  animation: brillo 6s ease-in-out infinite alternate;
+}
+
+.contenido {
+  width: min(100%, 360px);
+  text-align: center;
+}
+
+.marcaVisual {
+  position: relative;
+  width: 100px;
+  height: 58px;
+  margin: 0 auto 24px;
+}
+
+.marcaVisual::before,
+.marcaVisual::after {
+  position: absolute;
+  top: 2px;
+  width: 54px;
+  height: 54px;
+  border: 1px solid #ff495a;
+  border-radius: 50%;
+  background: radial-gradient(circle at 65% 35%, #ef183333, #0000 70%);
+  box-shadow:
+    0 0 24px #ff12252e,
+    inset 0 0 16px #ff122527;
+  content: "";
+}
+
+.marcaVisual::before {
+  left: 12px;
+}
+
+.marcaVisual::after {
+  right: 12px;
+}
+
+.titulo {
+  margin: 0;
+  font-size: clamp(3rem, 13vw, 5rem);
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
+
+.titulo span {
+  color: #ff4354;
+}
+
+.subtitulo {
+  margin: 14px 0 0;
+  color: #c7bec0;
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.botonGoogle {
+  width: 100%;
+  min-height: 56px;
+  margin-top: 32px;
+  padding: 14px 20px;
+  border: 1px solid #ef3448;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #d5152b, #ab0c20);
+  box-shadow:
+    0 10px 28px #e11d352e,
+    inset 0 1px #ffffff26;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+@media (hover: hover) {
+  .botonGoogle:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      0 12px 34px #e11d3555,
+      inset 0 1px #ffffff26;
+  }
+}
+
+.botonGoogle:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.botonGoogle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+
+.botonGoogle:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.error {
+  margin-top: 16px;
+  color: #ffb4bd;
+  font-size: 0.875rem;
+}
+
+@keyframes deriva {
+  to {
+    transform: translate3d(12px, -16px, 0);
+  }
+}
+
+@keyframes brillo {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambiente,
+  .estrellas::before,
+  .estrellas::after,
+  .botonGoogle {
+    animation: none;
+    transition: none;
+    transform: none;
+  }
+}
