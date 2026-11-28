@@ -106,6 +106,9 @@ export default function TarjetaFavorito({
           tipo={item.media_type}
           tituloId={item.tmdb_id}
           accion={item.watched_at ? "pendiente" : "visto"}
+          tituloNombre={item.title}
+          poster={item.poster_path}
+          calificacionInicial={miNota}
         >
           {item.watched_at ? "Volver a Por ver" : "Marcar como vista"}
         </FormularioFavorito>

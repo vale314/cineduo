@@ -59,6 +59,9 @@ export default async function AccionesTitulo({
             tipo={tipo}
             tituloId={tituloId}
             accion={guardado.watched_at ? "pendiente" : "visto"}
+            tituloNombre={guardado.title}
+            poster={guardado.poster_path}
+            calificacionInicial={calificacion}
           >
             {guardado.watched_at ? "Regresar a Por ver" : "Marcar como vista"}
           </FormularioFavorito>

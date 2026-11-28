@@ -1,0 +1,77 @@
+.ventana {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: calc(100% - 2rem);
+  max-width: 24rem;
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0;
+  border: 1px solid #3c2025;
+  border-radius: 24px;
+  background: #080808;
+  color: white;
+  box-shadow: 0 24px 80px #000b;
+  animation: entrar 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ventana::backdrop {
+  background: rgb(0 0 0 / 80%);
+  animation: aparecer 180ms ease-out both;
+}
+
+.cerrando {
+  animation: salir 150ms ease-in both;
+}
+
+.cerrando::backdrop {
+  animation: desaparecer 150ms ease-in both;
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes salir {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes desaparecer {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ventana,
+  .ventana::backdrop {
+    animation-duration: 1ms;
+  }
+}

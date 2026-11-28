@@ -13,6 +13,7 @@ import EncabezadoCartelera from "../cartelera/encabezado-cartelera";
 import VentanaLista from "./ventana-lista";
 import TarjetaFavorito from "./tarjeta-favorito";
 import SincronizarListas from "./sincronizar-listas";
+import EstadoSala from "../../estado-sala";
 
 type Props = {
   params: Promise<{ salaId: string }>;
@@ -114,7 +115,11 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
 
   return (
     <main className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-6 text-white sm:px-8 sm:pt-10">
-      <SincronizarListas />
+      <EstadoSala
+        salaId={salaId}
+        usuarioId={user.id}
+        sincronizarSelecciones={false}
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96"

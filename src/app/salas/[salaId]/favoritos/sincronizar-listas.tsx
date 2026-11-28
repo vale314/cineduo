@@ -8,7 +8,11 @@ export default function SincronizarListas() {
   const [pendiente, iniciarTransicion] = useTransition();
   useEffect(() => {
     function actualizar() {
-      if (!document.hidden && !pendiente)
+      if (
+        !document.hidden &&
+        !pendiente &&
+        !document.querySelector("[data-calificacion-abierta]")
+      )
         iniciarTransicion(() => router.refresh());
     }
     const intervalo = window.setInterval(actualizar, 15000);

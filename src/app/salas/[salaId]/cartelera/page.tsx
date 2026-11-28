@@ -163,7 +163,20 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
 
     return (
       <>
-        <EstadoSala salaId={salaId} usuarioId={user.id} />
+        <EstadoSala
+          salaId={salaId}
+          usuarioId={user.id}
+          tituloActual={
+            ficha
+              ? {
+                  id: tituloId,
+                  tipo,
+                  titulo: ficha.titulo,
+                  poster: ficha.poster,
+                }
+              : null
+          }
+        />
 
         <FichaTitulo
           ficha={ficha}

@@ -67,3 +67,82 @@ export async function modificarFavorito(
       accion === "calificar" ? "Calificación guardada." : "Cambio guardado.",
   };
 }
+
+export async function guardarVistaConCalificacion(
+  form: FormData,
+): Promise<ResultadoFavorito> {
+  const salaId = String(form.get("sala") ?? "");
+  const tipo = form.get("tipo");
+  const id = Number(form.get("titulo"));
+  const rating = Number(form.get("rating"));
+
+  if (
+    (tipo !== "movie" && tipo !== "tv") ||
+    !Number.isSafeInteger(id) ||
+    id < 1 ||
+    id > 2147483647 ||
+    !Number.isInteger(rating) ||
+    rating < 1 ||
+    rating > 5
+  ) {
+    return { error: "Selecciona de 1 a 5 estrellas.", mensaje: "" };
+  }
+
+  const { supabase } = await contextoFavoritos(salaId);
+  const parametros = {
+    p_room_id: salaId,
+    p_media_type: tipo,
+    p_tmdb_id: id,
+  };
+
+  try {
+    const { error: errorVista } = await supabase.rpc(
+      "cineduo_modificar_favorito",
+      {
+        ...parametros,
+        p_accion: "visto",
+      },
+    );
+    if (errorVista) {
+      console.error(
+        "Error al marcar como vista:",
+        errorVista.code,
+        errorVista.message,
+      );
+      return {
+        error: "No pudimos marcarla como vista. Inténtalo otra vez.",
+        mensaje: "",
+      };
+    }
+
+    const { error: errorNota } = await supabase.rpc(
+      "cineduo_modificar_favorito",
+      {
+        ...parametros,
+        p_accion: "calificar",
+        p_rating: rating,
+      },
+    );
+    if (errorNota) {
+      console.error(
+        "Error al guardar la calificación:",
+        errorNota.code,
+        errorNota.message,
+      );
+      return {
+        error:
+          "Ya está marcada como vista. Falta guardar tu calificación. Pulsa Listo para reintentar.",
+        mensaje: "",
+      };
+    }
+  } catch (error) {
+    console.error("Error al confirmar la película vista:", error);
+    return {
+      error: "No pudimos confirmar el guardado. Pulsa Listo para reintentar.",
+      mensaje: "",
+    };
+  }
+
+  // La ventana solicita los datos actualizados después de terminar la animación de cierre.
+  return { error: "", mensaje: "Película y calificación guardadas." };
+}

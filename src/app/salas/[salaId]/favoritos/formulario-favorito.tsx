@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { modificarFavorito } from "./actions";
+import VentanaVista from "./ventana-vista";
 
 export const claseBotonFavorito =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm font-semibold text-white hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474] disabled:opacity-50";
@@ -13,6 +14,9 @@ export default function FormularioFavorito({
   accion,
   children,
   className = claseBotonFavorito,
+  tituloNombre,
+  poster = null,
+  calificacionInicial = 0,
 }: {
   salaId: string;
   tipo: "movie" | "tv";
@@ -20,11 +24,40 @@ export default function FormularioFavorito({
   accion: "agregar" | "quitar" | "visto" | "pendiente" | "calificar";
   children: ReactNode;
   className?: string;
+  tituloNombre?: string;
+  poster?: string | null;
+  calificacionInicial?: number;
 }) {
+  const [abierta, setAbierta] = useState(false);
   const [estado, action, pendiente] = useActionState(modificarFavorito, {
     error: "",
     mensaje: "",
   });
+
+  if (accion === "visto") {
+    return (
+      <>
+        <button
+          type="button"
+          className={className}
+          onClick={() => setAbierta(true)}
+        >
+          {children}
+        </button>
+        {abierta && (
+          <VentanaVista
+            salaId={salaId}
+            tipo={tipo}
+            tituloId={tituloId}
+            titulo={tituloNombre ?? "Título"}
+            poster={poster}
+            calificacionInicial={calificacionInicial}
+            onCerrar={() => setAbierta(false)}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     <form action={action}>
