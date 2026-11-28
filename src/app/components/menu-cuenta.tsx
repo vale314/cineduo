@@ -9,6 +9,8 @@ const iconos = {
   perfil:
     "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2",
   salas: "M4 5h16v14H4zM4 9h16M8 5v4M16 5v4",
+  favoritos:
+    "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z",
   plataformas: "M4 5h16v12H4zM8 21h8M12 17v4",
   salir: "M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
 };
@@ -32,14 +34,9 @@ function Icono({ nombre }: { nombre: keyof typeof iconos }) {
 
 async function cerrarSesion() {
   "use server";
-
   const supabase = await getSupabase();
   const { error } = await supabase.auth.signOut({ scope: "local" });
-
-  if (error) {
-    console.error("Error al cerrar sesión:", error.message);
-  }
-
+  if (error) console.error("Error al cerrar sesión:", error.message);
   redirect("/login");
 }
 
@@ -53,7 +50,6 @@ export default function MenuCuenta({ salaId }: { salaId?: string }) {
         <Icono nombre="menu" />
         <span className="sr-only">Menú de cuenta</span>
       </summary>
-
       <nav
         aria-label="Cuenta"
         className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-zinc-800 bg-black p-2 shadow-[0_16px_42px_#0009]"
@@ -65,12 +61,17 @@ export default function MenuCuenta({ salaId }: { salaId?: string }) {
           <Icono nombre="perfil" />
           Mi perfil
         </Link>
-
         <Link href="/salas" className={claseOpcion}>
           <Icono nombre="salas" />
           Mis salas
         </Link>
-
+        <Link
+          href={salaId ? `/salas/${salaId}/favoritos` : "/favoritos"}
+          className={claseOpcion}
+        >
+          <Icono nombre="favoritos" />
+          Favoritos
+        </Link>
         {salaId && (
           <form action={regresarASeleccion}>
             <input type="hidden" name="sala" value={salaId} />
@@ -80,7 +81,6 @@ export default function MenuCuenta({ salaId }: { salaId?: string }) {
             </button>
           </form>
         )}
-
         <form
           action={cerrarSesion}
           className="mt-1 border-t border-zinc-800 pt-1"

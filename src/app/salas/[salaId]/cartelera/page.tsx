@@ -15,6 +15,7 @@ import Loading from "../../../loading";
 import EstadoSala from "../../estado-sala";
 import MenuCuenta from "../../../components/menu-cuenta";
 import EncabezadoCartelera from "./encabezado-cartelera";
+import AccionesTitulo from "../favoritos/acciones-titulo";
 
 type Props = {
   params: Promise<{ salaId: string }>;
@@ -169,6 +170,8 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
           soyAnfitrion={soyAnfitrion}
           rutaResultados={rutaResultados}
           salaId={salaId}
+          tipo={tipo}
+          tituloId={tituloId}
         />
       </>
     );
@@ -449,6 +452,8 @@ type FichaTituloProps = {
   soyAnfitrion: boolean;
   rutaResultados: string;
   salaId: string;
+  tipo: TipoCatalogo;
+  tituloId: number;
 };
 
 function FichaTitulo({
@@ -456,6 +461,8 @@ function FichaTitulo({
   soyAnfitrion,
   rutaResultados,
   salaId,
+  tipo,
+  tituloId,
 }: FichaTituloProps) {
   const posterUrl = ficha?.poster
     ? `https://image.tmdb.org/t/p/w342${ficha.poster}`
@@ -551,6 +558,11 @@ function FichaTitulo({
                 <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
                   {ficha.titulo}
                 </h1>
+                <AccionesTitulo
+                  salaId={salaId}
+                  tipo={tipo}
+                  tituloId={tituloId}
+                />
               </div>
             </div>
 
