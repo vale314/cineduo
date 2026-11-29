@@ -16,6 +16,7 @@ import EstadoSala from "../../estado-sala";
 import MenuCuenta from "../../../components/menu-cuenta";
 import EncabezadoCartelera from "./encabezado-cartelera";
 import AccionesTitulo from "../favoritos/acciones-titulo";
+import BotonRetar from "../retos/boton-retar";
 
 type Props = {
   params: Promise<{ salaId: string }>;
@@ -576,6 +577,7 @@ function FichaTitulo({
                   tipo={tipo}
                   tituloId={tituloId}
                 />
+                <BotonRetar salaId={salaId} tipo={tipo} tituloId={tituloId} />
               </div>
             </div>
 

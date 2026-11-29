@@ -1,11 +1,11 @@
 "use client";
 
 import { createBrowserClient } from "@supabase/ssr";
-import Image from "next/image";
-import Link from "next/link";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { type RetoSala } from "@/lib/retos";
+import { avisarCambioPartida, type Partida } from "@/lib/partidas/tipos";
+import BurbujaSala from "./[salaId]/retos/burbuja-sala";
 
 export type TituloActual = {
   id: number;
@@ -77,6 +77,8 @@ export default function EstadoSala({
     (Presencia & { sala: string }) | null
   >(null);
 
+  const [reto, setReto] = useState<RetoSala | null>(null);
+  const [desfaseServidor, setDesfaseServidor] = useState(0);
   const titulo = useRef<TituloActual | null>(null);
   const publicar = useRef<(() => void) | null>(null);
 
@@ -98,8 +100,41 @@ export default function EstadoSala({
     let ultimoDato = "";
     let ultimaRecepcion = 0;
     let cola = Promise.resolve();
+    let consultaReto = 0;
 
     let canal: ReturnType<typeof supabase.channel> | undefined;
+
+    async function cargarReto() {
+      const version = ++consultaReto;
+      try {
+        const inicio = Date.now();
+        const { data, error } = await supabase.rpc("cineduo_estado_reto", {
+          p_room_id: salaId,
+        });
+        const fin = Date.now();
+        if (!activo || version !== consultaReto) return;
+        if (error) {
+          console.error(
+            "No se pudo cargar el reto:",
+            error.code,
+            error.message,
+          );
+          return;
+        }
+        const estado = data as { reto: RetoSala | null; server_now: string };
+        const horaServidor = Date.parse(estado.server_now);
+        if (Number.isFinite(horaServidor))
+          setDesfaseServidor(horaServidor - (inicio + fin) / 2);
+        setReto(estado.reto);
+      } catch (error) {
+        if (activo) console.error("No se pudo consultar el reto:", error);
+      }
+    }
+
+    function alCambiarReto(evento: Event) {
+      if (evento instanceof CustomEvent && evento.detail === salaId)
+        void cargarReto();
+    }
 
     function actualizarActividad() {
       if (!activo) return;
@@ -163,6 +198,7 @@ export default function EstadoSala({
     }
 
     function alCambiarVisibilidad() {
+      if (!document.hidden) void cargarReto();
       publicarActividad();
       actualizarActividad();
     }
@@ -252,6 +288,34 @@ export default function EstadoSala({
       }
 
       canal
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "room_challenges",
+            filter: `room_id=eq.${salaId}`,
+          },
+          () => {
+            void cargarReto();
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "room_games",
+            filter: `room_id=eq.${salaId}`,
+          },
+          (evento) => {
+            const partida = evento.new as Partida;
+            if (partida.challenge_id)
+              avisarCambioPartida(salaId, partida.challenge_id, partida);
+            if (partida.status === "finished" || partida.status === "cancelled")
+              void cargarReto();
+          },
+        )
         .on("presence", { event: "sync" }, actualizarActividad)
         .subscribe((estado) => {
           if (!activo) return;
@@ -261,6 +325,7 @@ export default function EstadoSala({
           if (conectado) {
             ultimoDato = "";
             publicarActividad();
+            void cargarReto();
 
             if (sincronizarSelecciones) {
               router.refresh();
@@ -281,12 +346,14 @@ export default function EstadoSala({
     publicar.current = publicarActividad;
 
     const intervalo = window.setInterval(() => {
+      if (!document.hidden && conectado) void cargarReto();
       publicarActividad();
       actualizarActividad();
     }, 15000);
 
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
     window.addEventListener("pageshow", alCambiarVisibilidad);
+    window.addEventListener("cineduo-reto-cambiado", alCambiarReto);
 
     void conectar().catch((error) => {
       if (activo) {
@@ -302,6 +369,7 @@ export default function EstadoSala({
       window.clearInterval(intervalo);
       document.removeEventListener("visibilitychange", alCambiarVisibilidad);
       window.removeEventListener("pageshow", alCambiarVisibilidad);
+      window.removeEventListener("cineduo-reto-cambiado", alCambiarReto);
 
       if (canal) {
         void supabase.removeChannel(canal);
@@ -309,171 +377,18 @@ export default function EstadoSala({
     };
   }, [router, salaId, usuarioId, sincronizarSelecciones]);
 
-  if (actividad?.sala !== salaId || !actividad.titulo) return null;
+  const actividadActual =
+    actividad?.sala === salaId && actividad.titulo
+      ? { nombre: actividad.nombre, titulo: actividad.titulo }
+      : null;
 
-  const viendo = actividad.titulo;
-  const filtros = new URLSearchParams({ titulo: String(viendo.id) });
-
-  if (viendo.tipo === "tv") {
-    filtros.set("tipo", "series");
-  }
-
-  const mensaje = `${actividad.nombre} está viendo ${viendo.titulo}`;
-
-  return createPortal(
-    <div
-      data-actividad-pareja
-      style={{
-        position: "fixed",
-        right: "1rem",
-        bottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)",
-        zIndex: 35,
-      }}
-    >
-      <style>{`
-        body:has(dialog[open]) [data-actividad-pareja] {
-          visibility: hidden;
-          pointer-events: none;
-        }
-
-        .cineduo-actividad-circulo {
-          animation: cineduoActividadEntrar 180ms ease-out both;
-        }
-
-        .cineduo-actividad-aviso {
-          animation: cineduoActividadAviso 7s ease both;
-        }
-
-        @keyframes cineduoActividadEntrar {
-          from {
-            opacity: 0;
-            transform: translateY(8px) scale(.9);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-
-        @keyframes cineduoActividadAviso {
-          0% {
-            opacity: 0;
-            transform: translateY(4px);
-          }
-          8%, 85% {
-            opacity: 1;
-            transform: translateY(0);
-          }
-          100% {
-            opacity: 0;
-            transform: translateY(0);
-          }
-        }
-
-        @media (prefers-reduced-motion: reduce) {
-          .cineduo-actividad-circulo {
-            animation: none;
-          }
-
-          .cineduo-actividad-aviso {
-            animation-timing-function: steps(1, end);
-          }
-        }
-      `}</style>
-
-      <p
-        key={`${viendo.tipo}-${viendo.id}`}
-        role="status"
-        className="cineduo-actividad-aviso"
-        style={{
-          position: "absolute",
-          right: 0,
-          bottom: "calc(100% + 12px)",
-          width: "min(16rem, calc(100vw - 2rem))",
-          margin: 0,
-          padding: "10px 12px",
-          borderRadius: 14,
-          border: "1px solid #ffffff24",
-          backgroundColor: "#080808ee",
-          color: "white",
-          fontSize: 13,
-          lineHeight: 1.4,
-          boxShadow: "0 8px 24px #0008",
-          pointerEvents: "none",
-        }}
-      >
-        {mensaje}
-      </p>
-
-      <Link
-        href={`/salas/${salaId}/cartelera?${filtros}`}
-        prefetch={false}
-        aria-label={`${mensaje}. Abrir ficha.`}
-        title={mensaje}
-        className="cineduo-actividad-circulo focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-        style={{
-          position: "relative",
-          display: "block",
-          width: 64,
-          height: 64,
-          borderRadius: "50%",
-          border: "2px solid #ff4354",
-          backgroundColor: "#080808",
-          boxShadow: "0 4px 24px #000a, 0 0 18px #ff435433",
-        }}
-      >
-        <span
-          style={{
-            position: "absolute",
-            inset: 2,
-            overflow: "hidden",
-            borderRadius: "50%",
-          }}
-        >
-          {viendo.poster ? (
-            <Image
-              src={`https://image.tmdb.org/t/p/w185${viendo.poster}`}
-              alt=""
-              width={64}
-              height={64}
-              unoptimized
-              style={{
-                width: "100%",
-                height: "100%",
-                objectFit: "cover",
-              }}
-            />
-          ) : (
-            <span
-              aria-hidden="true"
-              style={{
-                display: "grid",
-                height: "100%",
-                placeItems: "center",
-                color: "#ff4354",
-                fontSize: 28,
-              }}
-            >
-              ♥
-            </span>
-          )}
-        </span>
-
-        <span
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            right: 0,
-            bottom: 0,
-            width: 12,
-            height: 12,
-            borderRadius: "50%",
-            border: "2px solid #080808",
-            backgroundColor: "#ff4354",
-          }}
-        />
-      </Link>
-    </div>,
-    document.body,
+  return (
+    <BurbujaSala
+      salaId={salaId}
+      usuarioId={usuarioId}
+      desfaseServidor={desfaseServidor}
+      actividad={actividadActual}
+      reto={reto?.room_id === salaId ? reto : null}
+    />
   );
 }
