@@ -80,13 +80,6 @@ export default function LoginPage() {
       if (!data.url)
         throw new Error("Supabase no devolvió la dirección de Google.");
 
-      const direccion = new URL(data.url);
-
-      window.alert(
-        `Proyecto: ${direccion.hostname}\n\n` +
-          `Regreso enviado: ${direccion.searchParams.get("redirect_to")}`,
-      );
-
       window.location.assign(data.url);
     } catch (error) {
       console.error("Error al iniciar sesión:", error);

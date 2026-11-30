@@ -1,4 +1,9 @@
 import "server-only";
+import {
+  normalizarOrden,
+  ORDEN_PREDETERMINADO,
+  type OrdenCartelera,
+} from "./orden-cartelera";
 
 export type TipoCatalogo = "movie" | "tv";
 
@@ -51,6 +56,7 @@ export async function obtenerTitulosCompartidos(
   pagina = 1,
   generoId?: number,
   busqueda = "",
+  orden: OrdenCartelera = ORDEN_PREDETERMINADO,
 ) {
   if (!anfitrion.provider_ids.length || !invitado.provider_ids.length) {
     return { titulos: [], hayMas: false };
@@ -67,7 +73,29 @@ export async function obtenerTitulosCompartidos(
     filtros.set("watch_region", anfitrion.country_code);
     filtros.set("with_watch_providers", anfitrion.provider_ids.join("|"));
     filtros.set("with_watch_monetization_types", "flatrate");
-    filtros.set("sort_by", "popularity.desc");
+    const ordenValidado = normalizarOrden(orden);
+    const fechaEstreno =
+      tipo === "movie" ? "primary_release_date" : "first_air_date";
+    const campoTitulo = tipo === "movie" ? "title" : "name";
+    const criterio: Record<OrdenCartelera, string> = {
+      populares: "popularity.desc",
+      estrenos: `${fechaEstreno}.desc`,
+      valoradas: "vote_average.desc",
+      "titulo-az": `${campoTitulo}.asc`,
+      "titulo-za": `${campoTitulo}.desc`,
+    };
+
+    // TMDB ordena antes de paginar; conservamos ese orden al filtrar por pareja.
+    filtros.set("sort_by", criterio[ordenValidado]);
+
+    if (ordenValidado === "estrenos") {
+      // Evita que los títulos anunciados para el futuro encabecen los estrenos.
+      filtros.set(`${fechaEstreno}.lte`, new Date().toISOString().slice(0, 10));
+    }
+
+    if (ordenValidado === "valoradas") {
+      filtros.set("vote_count.gte", "200");
+    }
     if (generoId) filtros.set("with_genres", String(generoId));
   }
   const { results, total_pages } = await consultarTMDB<{

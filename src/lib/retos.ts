@@ -4,7 +4,13 @@ export const JUEGOS_RETO = [
     id: "palabra",
     nombre: "Adivina la palabra",
     icono: "🔤",
-    disponible: false,
+    disponible: true,
+  },
+  {
+    id: "asientos",
+    nombre: "Asiento explosivo",
+    icono: "🪑",
+    disponible: true,
   },
 ] as const;
 
@@ -32,6 +38,8 @@ export type RetoSala = {
   sender_ready_at: string | null;
   recipient_ready_at: string | null;
   roulette_slot: number | null;
+  roulette_sector_count?: number;
+  roulette_game_keys?: JuegoId[] | null;
   roulette_starts_at: string | null;
   roulette_ends_at: string | null;
   created_at: string;
@@ -39,7 +47,7 @@ export type RetoSala = {
 };
 
 export const COLUMNAS_RETOS =
-  "id, room_id, sender_id, recipient_id, sender_name, recipient_name, media_type, tmdb_id, title, poster_path, status, selection_mode, selected_game, sender_ready_at, recipient_ready_at, roulette_slot, roulette_starts_at, roulette_ends_at, created_at, updated_at";
+  "id, room_id, sender_id, recipient_id, sender_name, recipient_name, media_type, tmdb_id, title, poster_path, status, selection_mode, selected_game, sender_ready_at, recipient_ready_at, roulette_slot, roulette_sector_count, roulette_game_keys, roulette_starts_at, roulette_ends_at, created_at, updated_at";
 
 export function avisarCambioReto(salaId: string) {
   window.dispatchEvent(

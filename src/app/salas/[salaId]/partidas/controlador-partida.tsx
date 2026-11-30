@@ -57,7 +57,7 @@ export default function ControladorPartida({
       ? partida?.sender_ready
       : partida?.recipient_ready;
   const puntos = partida && modulo?.puntuaciones?.(partida.state);
-  const ronda = partida && modulo?.ronda?.(partida.state);
+  const ronda = partida && modulo?.etiquetaRonda?.(partida.state);
   const Pantalla = modulo?.Pantalla;
 
   async function continuar(destino: string) {
@@ -115,10 +115,8 @@ export default function ControladorPartida({
         </p>
       ) : (
         <>
-          {ronda !== null && ronda !== undefined && ronda > 1 && (
-            <p className="mb-3 text-sm font-bold text-[#ff6474]">
-              Desempate · Tres parejas más
-            </p>
+          {ronda && (
+            <p className="mb-3 text-sm font-bold text-[#ff6474]">{ronda}</p>
           )}
           {partida.status === "preparing" ? (
             <div className="py-3">

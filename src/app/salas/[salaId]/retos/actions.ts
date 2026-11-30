@@ -1,5 +1,6 @@
 "use server";
 
+import { JUEGOS_DISPONIBLES } from "@/lib/retos";
 import { contextoFavoritos } from "@/lib/favoritos";
 import { obtenerFichaCompartida } from "@/lib/tmdb/cartelera";
 import { getSupabase } from "@/lib/supabase/server";
@@ -106,7 +107,7 @@ export async function elegirJuegoReto(form: FormData): Promise<ResultadoReto> {
   const juego = String(form.get("juego") ?? "");
   if (
     !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) ||
-    !["memorama", "palabra"].includes(juego)
+    !JUEGOS_DISPONIBLES.some((opcion) => opcion.id === juego)
   ) {
     return { error: "Elige uno de los juegos disponibles." };
   }

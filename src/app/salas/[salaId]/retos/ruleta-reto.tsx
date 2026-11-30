@@ -27,6 +27,8 @@ export default function RuletaReto({
     : 0;
   const fin = reto.roulette_ends_at ? Date.parse(reto.roulette_ends_at) : 0;
   const slot = reto.roulette_slot;
+  const sectores = reto.roulette_sector_count ?? 8;
+  const arco = 360 / sectores;
 
   useEffect(() => {
     if (!inicio || !fin || slot === null) return;
@@ -34,7 +36,7 @@ export default function RuletaReto({
     const reducir = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const destino = 360 * 6 + 360 - (slot * 45 + 22.5);
+    const destino = 360 * 6 + 360 - (slot * arco + arco / 2);
     function actualizar() {
       const ahora = Date.now() + desfase.current;
       const progreso = Math.max(
@@ -52,8 +54,18 @@ export default function RuletaReto({
     }
     actualizar();
     return () => cancelAnimationFrame(frame);
-  }, [inicio, fin, slot]);
+  }, [inicio, fin, slot, arco]);
 
+  const opciones = reto.roulette_game_keys?.length
+    ? reto.roulette_game_keys.map(
+        (id) =>
+          JUEGOS_RETO.find((juego) => juego.id === id) ?? {
+            id,
+            nombre: "Juego",
+            icono: "🎲",
+          },
+      )
+    : JUEGOS_DISPONIBLES;
   const elegido = JUEGOS_RETO.find(
     (opcion) => opcion.id === reto.selected_game,
   );
@@ -85,6 +97,7 @@ export default function RuletaReto({
         <div
           aria-hidden="true"
           data-ruleta-angulo={estado.angulo}
+          data-ruleta-sectores={sectores}
           style={{
             position: "absolute",
             inset: 0,
@@ -92,14 +105,12 @@ export default function RuletaReto({
             borderRadius: "50%",
             boxShadow: "0 0 30px #ff435433",
             transform: `rotate(${estado.angulo}deg)`,
-            background:
-              "repeating-conic-gradient(from 0deg, #b50f27 0deg 45deg, #201015 45deg 90deg)",
+            background: `repeating-conic-gradient(from 0deg, #b50f27 0deg ${arco}deg, #201015 ${arco}deg ${arco * 2}deg)`,
           }}
         >
-          {Array.from({ length: 8 }, (_, indice) => {
-            const radianes = ((indice * 45 + 22.5 - 90) * Math.PI) / 180;
-            const juego =
-              JUEGOS_DISPONIBLES[indice % JUEGOS_DISPONIBLES.length];
+          {Array.from({ length: sectores }, (_, indice) => {
+            const radianes = ((indice * arco + arco / 2 - 90) * Math.PI) / 180;
+            const juego = opciones[indice % opciones.length];
             return (
               <span
                 key={indice}
@@ -108,7 +119,7 @@ export default function RuletaReto({
                   left: `${50 + 35 * Math.cos(radianes)}%`,
                   top: `${50 + 35 * Math.sin(radianes)}%`,
                   transform: "translate(-50%, -50%)",
-                  fontSize: 27,
+                  fontSize: Math.max(15, Math.min(27, 250 / sectores)),
                 }}
               >
                 {juego.icono}
@@ -143,7 +154,7 @@ export default function RuletaReto({
         </p>
       )}
       <p className="mt-3 text-xs text-zinc-400">
-        {JUEGOS_DISPONIBLES.map((juego) => juego.nombre).join(" · ")}
+        {opciones.map((juego) => juego.nombre).join(" · ")}
       </p>
     </section>
   );

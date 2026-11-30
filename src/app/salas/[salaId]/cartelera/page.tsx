@@ -10,11 +10,18 @@ import {
   obtenerTitulosCompartidos,
   type TipoCatalogo,
 } from "@/lib/tmdb/cartelera";
+import {
+  normalizarOrden,
+  ORDENES_CARTELERA,
+  ORDEN_PREDETERMINADO,
+  type OrdenCartelera,
+} from "@/lib/tmdb/orden-cartelera";
 import Loading from "../../../loading";
 
 import EstadoSala from "../../estado-sala";
 import MenuCuenta from "../../../components/menu-cuenta";
 import EncabezadoCartelera from "./encabezado-cartelera";
+import SelectorOrden from "./selector-orden";
 import AccionesTitulo from "../favoritos/acciones-titulo";
 import BotonRetar from "../retos/boton-retar";
 
@@ -26,6 +33,7 @@ type Props = {
     tipo?: string;
     q?: string | string[];
     titulo?: string;
+    orden?: string | string[];
   }>;
 };
 
@@ -106,10 +114,13 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     tipo: tipoParam,
     q,
     titulo: tituloParam,
+    orden: ordenParam,
   } = await searchParams;
 
-  const tipo: TipoCatalogo = tipoParam === "series" ? "tv" : "movie";
+  const tipo: TipoCatalogo =
+    tipoParam === "series" || tipoParam === "tv" ? "tv" : "movie";
   const busqueda = typeof q === "string" ? q.trim().slice(0, 100) : "";
+  const orden = busqueda ? ORDEN_PREDETERMINADO : normalizarOrden(ordenParam);
 
   const generos = await obtenerGeneros(tipo).catch((error: unknown) => {
     console.error("No se pudieron cargar los géneros:", error);
@@ -132,12 +143,16 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     generoDestino = generoId,
     tipoDestino: TipoCatalogo = tipo,
     texto = busqueda,
+    ordenDestino: OrdenCartelera = orden,
   ) {
     const filtros = new URLSearchParams();
 
     if (tipoDestino === "tv") filtros.set("tipo", "series");
     if (generoDestino) filtros.set("genero", String(generoDestino));
     if (texto) filtros.set("q", texto);
+    if (!texto && ordenDestino !== ORDEN_PREDETERMINADO) {
+      filtros.set("orden", ordenDestino);
+    }
     if (paginaDestino > 1) filtros.set("pagina", String(paginaDestino));
 
     const consulta = filtros.toString();
@@ -198,6 +213,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     pagina,
     generoId || undefined,
     busqueda,
+    orden,
   ).catch((error: unknown) => {
     console.error("No se pudo cargar la cartelera:", error);
     return null;
@@ -262,7 +278,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             return (
               <Link
                 key={opcion}
-                href={enlaceCartelera(1, 0, opcion, "")}
+                href={enlaceCartelera(1, 0, opcion, "", ORDEN_PREDETERMINADO)}
                 prefetch={false}
                 scroll={false}
                 aria-current={activo ? "page" : undefined}
@@ -317,7 +333,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
               Resultados para «{busqueda}»
             </span>
             <Link
-              href={enlaceCartelera(1, generoId, tipo, "")}
+              href={enlaceCartelera(1, 0, tipo, "", ORDEN_PREDETERMINADO)}
               prefetch={false}
               scroll={false}
               className="font-semibold text-[#ff6474]"
@@ -338,7 +354,13 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
               return (
                 <Link
                   key={genero.id}
-                  href={enlaceCartelera(1, genero.id, tipo, "")}
+                  href={enlaceCartelera(
+                    1,
+                    genero.id,
+                    tipo,
+                    "",
+                    ORDEN_PREDETERMINADO,
+                  )}
                   prefetch={false}
                   scroll={false}
                   aria-current={activo ? "true" : undefined}
@@ -354,6 +376,16 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             })}
           </nav>
         )}
+
+        <SelectorOrden
+          key={`${tipo}-${generoId}-${busqueda}-${orden}`}
+          orden={orden}
+          enBusqueda={Boolean(busqueda)}
+          opciones={ORDENES_CARTELERA.map(({ valor }) => ({
+            valor,
+            href: enlaceCartelera(1, generoId, tipo, "", valor),
+          }))}
+        />
 
         {cartelera === null ? (
           <p
