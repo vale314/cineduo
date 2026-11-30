@@ -24,6 +24,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
+      <div className="mt-auto shrink-0 bg-black px-6 pb-6 pt-5 text-center font-sans">
+        <p className="flex flex-col items-center justify-center gap-1 text-xs leading-relaxed text-zinc-500 sm:flex-row sm:gap-1.5">
+          <span>Creado por</span>
+
+          <a
+            href="https://www.valentinruiz.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Valentin Codeworks, abrir sitio web en otra pestaña"
+            className="group rounded-sm text-[13px] font-semibold tracking-[-0.025em] text-zinc-300 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474] motion-safe:transition-colors"
+          >
+            Valentin{" "}
+            <span className="font-normal text-zinc-400 group-hover:text-zinc-200">
+              Codeworks
+            </span>
+          </a>
+        </p>
+      </div>
     </html>
   );
 }
