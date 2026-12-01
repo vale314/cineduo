@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getSupabase } from "@/lib/supabase/server";
+import { obtenerContextoIdioma } from "@/lib/i18n/server";
+import { formatearTextoSalas, obtenerTextosSalas } from "@/lib/i18n/salas";
 import { obtenerPlataformas } from "@/lib/tmdb/providers";
 import { obtenerInicioCartelera } from "@/lib/supabase/inicio-cartelera";
 import Loading from "../loading";
@@ -15,6 +16,7 @@ import {
 } from "./actions";
 import EstadoSala from "./estado-sala";
 import Invitacion from "./invitacion";
+import BotonBorrarSala from "./boton-borrar-sala";
 import MenuCuenta from "../components/menu-cuenta";
 
 type Props = {
@@ -34,24 +36,17 @@ export default function SalasPage(props: Props) {
 }
 
 async function ContenidoSalas({ searchParams }: Props) {
-  const supabase = await getSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user, perfil, errorPerfil, idioma } =
+    await obtenerContextoIdioma();
 
   if (!user) redirect("/login");
-
-  const { data: perfil, error: errorPerfil } = await supabase
-    .from("profiles")
-    .select("display_name, country_code")
-    .eq("id", user.id)
-    .maybeSingle();
 
   if (errorPerfil) throw new Error("No se pudo cargar tu perfil.");
   if (!perfil) redirect("/perfil");
 
+  const t = obtenerTextosSalas(idioma);
   const codigoPais = perfil.country_code === "US" ? "US" : "MX";
-  const pais = codigoPais === "MX" ? "México" : "Estados Unidos";
+  const pais = t.paises[codigoPais];
   const query = await searchParams;
 
   const { data: rooms, error: roomsError } = await supabase
@@ -98,7 +93,7 @@ async function ContenidoSalas({ searchParams }: Props) {
 
     if (room.guest_id && miListo) {
       return (
-        <main className="relative isolate grid min-h-dvh w-full place-items-center overflow-hidden bg-black px-5 py-10 text-white">
+        <main lang={idioma} className="relative isolate grid min-h-dvh w-full place-items-center overflow-hidden bg-black px-5 py-10 text-white">
           <FondoSalas />
           <EstadoSala salaId={room.id} usuarioId={user.id} />
 
@@ -117,15 +112,15 @@ async function ContenidoSalas({ searchParams }: Props) {
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Esperando a tu pareja
+              {t.esperandoPareja}
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-zinc-300">
-              La cartelera se abrirá cuando tu pareja pulse Listo.
+              {t.esperaListo}
             </p>
 
             {query.error === "regresar" && (
               <p role="alert" className="mt-4 text-sm text-red-200">
-                No pudimos regresar a la selección. Inténtalo otra vez.
+                {t.errorRegresar}
               </p>
             )}
 
@@ -135,7 +130,7 @@ async function ContenidoSalas({ searchParams }: Props) {
                 type="submit"
                 className="min-h-14 w-full rounded-[14px] border border-zinc-700 bg-zinc-950 px-5 py-3 font-semibold text-white hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
               >
-                Regresar a selección
+                {t.regresarSeleccion}
               </button>
             </form>
           </section>
@@ -150,7 +145,7 @@ async function ContenidoSalas({ searchParams }: Props) {
       : [];
 
     return (
-      <main className="relative isolate min-h-dvh w-full overflow-x-clip bg-black px-5 pt-10 text-white sm:px-8">
+      <main lang={idioma} className="relative isolate min-h-dvh w-full overflow-x-clip bg-black px-5 pt-10 text-white sm:px-8">
         <FondoSalas />
 
         <div className="mx-auto w-full min-w-0 max-w-md">
@@ -158,11 +153,11 @@ async function ContenidoSalas({ searchParams }: Props) {
             href="/salas"
             className="inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-[#ff6474] focus-visible:outline-2 focus-visible:outline-offset-4"
           >
-            ← Mis salas
+            {t.volverASalas}
           </Link>
 
           <h1 className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">
-            {room.guest_id ? "Mis plataformas" : "Invita a tu pareja"}
+            {room.guest_id ? t.misPlataformas : t.invitaPareja}
           </h1>
 
           {room.guest_id ? (
@@ -171,10 +166,10 @@ async function ContenidoSalas({ searchParams }: Props) {
               <input type="hidden" name="sala" value={room.id} />
 
               <fieldset className="min-w-0">
-                <legend className="sr-only">Selecciona tus plataformas</legend>
+                <legend className="sr-only">{t.seleccionaPlataformas}</legend>
 
                 <p className="text-sm leading-relaxed text-zinc-300 sm:text-base">
-                  {pais} · Marca los servicios que tienes.
+                  {pais} · {t.marcaServicios}
                 </p>
 
                 {plataformas.length > 0 ? (
@@ -229,32 +224,31 @@ async function ContenidoSalas({ searchParams }: Props) {
                   </div>
                 ) : (
                   <p role="status" className="mt-5 text-sm text-zinc-300">
-                    No pudimos cargar las plataformas. Recarga la página para
-                    volver a intentar.
+                    {t.errorCargarPlataformas}
                   </p>
                 )}
 
                 <p className="my-5 text-xs text-zinc-400">
-                  Datos de plataformas de JustWatch vía TMDB.
+                  {t.fuentePlataformas}
                 </p>
               </fieldset>
 
               <div className="sticky bottom-0 z-10 space-y-3 border-t border-zinc-800 bg-black/95 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
                 {query.error === "seleccion" && (
                   <p role="alert" className="text-sm text-red-200">
-                    Marca al menos una plataforma disponible en tu país.
+                    {t.errorSeleccion}
                   </p>
                 )}
 
                 {query.error === "guardar" && (
                   <p role="alert" className="text-sm text-red-200">
-                    No pudimos guardar tus plataformas. Inténtalo otra vez.
+                    {t.errorGuardar}
                   </p>
                 )}
 
                 {parejaLista && (
                   <p role="status" className="text-sm text-zinc-300">
-                    Tu pareja ya está lista. Faltas tú.
+                    {t.parejaLista}
                   </p>
                 )}
 
@@ -268,7 +262,7 @@ async function ContenidoSalas({ searchParams }: Props) {
                            focus-visible:outline-white motion-safe:transition-transform
                            motion-safe:active:scale-[0.98]"
                   >
-                    Listo
+                    {t.listo}
                   </button>
                 )}
               </div>
@@ -276,10 +270,10 @@ async function ContenidoSalas({ searchParams }: Props) {
           ) : (
             <div className="pb-10">
               <p className="mt-3 text-sm leading-relaxed text-zinc-300 sm:text-base">
-                Comparte el enlace para que tu pareja entre a la sala.
+                {t.comparteEnlace}
               </p>
 
-              <Invitacion codigo={room.invite_code} />
+              <Invitacion codigo={room.invite_code} idioma={idioma} />
 
               <p
                 role="status"
@@ -289,7 +283,7 @@ async function ContenidoSalas({ searchParams }: Props) {
                   aria-hidden="true"
                   className="size-2 shrink-0 rounded-full bg-[#ff4354] motion-safe:animate-pulse"
                 />
-                Esperando a que tu pareja entre…
+                {t.esperandoEntrada}
               </p>
             </div>
           )}
@@ -316,7 +310,10 @@ async function ContenidoSalas({ searchParams }: Props) {
     const miembros = [fila.owner_name, fila.guest_name]
       .filter(Boolean)
       .join(" & ");
-    titulosPorSala.set(fila.room_id, `Sala de: ${miembros}`);
+    titulosPorSala.set(
+      fila.room_id,
+      formatearTextoSalas(t.salaDe, { miembros }),
+    );
   }
 
   const abrirCodigo = Boolean(
@@ -324,10 +321,26 @@ async function ContenidoSalas({ searchParams }: Props) {
   );
 
   const salasActivas = rooms.filter((item) => item.redirect_room_id === null);
+  const salasCreadas = salasActivas.filter((item) => item.owner_id === user.id);
+  const pendientes = salasCreadas.filter((item) => item.guest_id === null).length;
+  const mensajeLimite =
+    salasCreadas.length >= 4
+      ? t.limiteSalas
+      : pendientes >= 2
+        ? t.limitePendientes
+        : null;
+  const errores: Record<string, string> = {
+    codigo: t.codigoInvalido,
+    limite_salas: t.limiteSalas,
+    limite_pendientes: t.limitePendientes,
+  };
+  const mensajeError = query.error
+    ? errores[query.error] ?? t.errorOperacion
+    : null;
   const inicio = await obtenerInicioCartelera(supabase);
 
   return (
-    <main className="relative isolate min-h-dvh overflow-hidden bg-black px-5 pb-12 pt-10 text-white sm:px-8 sm:pt-14">
+    <main lang={idioma} className="relative isolate min-h-dvh overflow-hidden bg-black px-5 pb-12 pt-10 text-white sm:px-8 sm:pt-14">
       <FondoSalas />
 
       <div className="mx-auto w-full max-w-md">
@@ -335,35 +348,48 @@ async function ContenidoSalas({ searchParams }: Props) {
           <div className="flex items-center justify-between gap-4">
             <Link
               href={inicio}
-              aria-label="CineDuo, inicio"
+              aria-label={t.inicio}
               className="rounded-md text-2xl font-extrabold tracking-[-0.07em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
             >
               Cine<span className="text-[#ff4354]">Duo</span>
             </Link>
 
-            <MenuCuenta />
+            <MenuCuenta idioma={idioma} />
           </div>
 
           <h1 className="mt-8 text-4xl font-extrabold tracking-tight sm:text-5xl">
-            Mis salas
+            {t.misSalas}
           </h1>
 
           <p className="mt-3 text-sm leading-relaxed text-zinc-300 sm:text-base">
-            Hola, <strong className="text-white">{perfil.display_name}</strong>.
-            Tu catálogo es el de {pais}.
+            {t.saludo} <strong className="text-white">{perfil.display_name}</strong>.{" "}
+            {formatearTextoSalas(t.catalogoPais, { pais })}
           </p>
         </header>
 
         <form action={crearSala} className="mt-7">
           <button
             type="submit"
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-[14px] border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-5 py-3 font-bold text-white shadow-[0_10px_28px_#e11d3538] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-safe:transition-transform motion-safe:active:scale-[0.98]"
+            disabled={Boolean(mensajeLimite)}
+            aria-describedby={mensajeLimite ? "limite-salas" : undefined}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-[14px] border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-5 py-3 font-bold text-white shadow-[0_10px_28px_#e11d3538] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white disabled:cursor-not-allowed disabled:border-zinc-800 disabled:bg-none disabled:bg-zinc-900 disabled:text-zinc-500 disabled:shadow-none motion-safe:transition-transform motion-safe:active:scale-[0.98]"
           >
             <span aria-hidden="true" className="text-xl leading-none">
               +
             </span>
-            Crear sala
+            {t.crearSala}
           </button>
+          <p className="mt-2 text-center text-xs leading-relaxed text-zinc-500">
+            {formatearTextoSalas(t.resumenLimites, {
+              total: String(salasCreadas.length),
+              pendientes: String(pendientes),
+            })}
+          </p>
+          {mensajeLimite && (
+            <p id="limite-salas" role="status" className="mt-3 text-sm leading-relaxed text-zinc-300">
+              {mensajeLimite}
+            </p>
+          )}
         </form>
 
         <details
@@ -371,7 +397,7 @@ async function ContenidoSalas({ searchParams }: Props) {
           className="group mt-3 rounded-[14px] border border-zinc-800 bg-zinc-950/85"
         >
           <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 rounded-[14px] px-4 py-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#ff4354] [&::-webkit-details-marker]:hidden">
-            {invite ? "Tienes una invitación" : "Entrar con código"}
+            {invite ? t.tienesInvitacion : t.entrarConCodigo}
             <span
               aria-hidden="true"
               className="text-lg leading-none text-zinc-400 group-open:rotate-180 motion-safe:transition-transform"
@@ -385,7 +411,7 @@ async function ContenidoSalas({ searchParams }: Props) {
               htmlFor="codigo-sala"
               className="block text-sm text-zinc-300"
             >
-              Código de invitación
+              {t.codigoInvitacion}
             </label>
             <input
               id="codigo-sala"
@@ -395,65 +421,76 @@ async function ContenidoSalas({ searchParams }: Props) {
               maxLength={12}
               autoCapitalize="characters"
               spellCheck={false}
-              placeholder="12 caracteres"
+              placeholder={t.codigoPlaceholder}
               className="min-h-12 w-full rounded-xl border border-zinc-700 bg-black px-4 font-mono text-base uppercase text-white placeholder:text-zinc-500 focus:border-[#ff4354] focus:outline-none"
             />
             <button
               type="submit"
               className="min-h-12 w-full rounded-xl border border-zinc-700 bg-white/5 px-4 font-semibold text-white hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-[#ff4354] active:bg-white/10"
             >
-              Entrar a la sala
+              {t.entrarSala}
             </button>
           </form>
         </details>
 
-        {query.error && (
+        {mensajeError && mensajeError !== mensajeLimite && (
           <p
             role="alert"
             className="mt-4 rounded-xl border border-red-900 bg-red-950/50 p-3 text-sm text-red-200"
           >
-            {query.error === "codigo"
-              ? "Código inválido o sala completa."
-              : "No se pudo completar la operación. Intenta otra vez."}
+            {mensajeError}
           </p>
         )}
 
-        <section aria-label="Salas guardadas" className="mt-8">
+        <section aria-label={t.salasGuardadas} className="mt-8">
           {salasActivas.length > 0 ? (
             <ul className="space-y-2.5">
-              {salasActivas.map((item) => (
-                <li key={item.id}>
-                  <Link
-                    href={`/salas?sala=${item.id}`}
-                    className="flex min-h-18 items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 hover:border-red-900 hover:bg-[#17080b] focus-visible:outline-2 focus-visible:outline-[#ff4354] motion-safe:transition-colors"
-                  >
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold">
-                        {titulosPorSala.get(item.id) ??
-                          `Sala ${item.invite_code.slice(-4)}`}
-                      </p>
-                      <p className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 shrink-0 rounded-full ${
-                            item.guest_id ? "bg-[#ff4354]" : "bg-zinc-500"
-                          }`}
-                        />
-                        {item.guest_id
-                          ? "Tu pareja ya entró"
-                          : "Esperando a tu pareja"}
-                      </p>
+              {salasActivas.map((item) => {
+                const nombreSala =
+                  titulosPorSala.get(item.id) ??
+                  formatearTextoSalas(t.salaCodigo, {
+                    codigo: item.invite_code.slice(-4),
+                  });
+                const puedeBorrar = item.owner_id === user.id && item.guest_id === null;
+
+                return (
+                  <li key={item.id}>
+                    <div className="flex min-h-18 items-center rounded-2xl border border-zinc-800 bg-zinc-950 hover:border-red-900 hover:bg-[#17080b] motion-safe:transition-colors">
+                      <Link
+                        href={`/salas?sala=${item.id}`}
+                        className="flex min-h-18 min-w-0 flex-1 items-center justify-between gap-3 rounded-2xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-[#ff4354]"
+                      >
+                        <div className="min-w-0">
+                          <p className="break-words font-semibold">{nombreSala}</p>
+                          <p className="mt-1 flex items-center gap-2 text-xs text-zinc-400">
+                            <span
+                              aria-hidden="true"
+                              className={`size-1.5 shrink-0 rounded-full ${
+                                item.guest_id ? "bg-[#ff4354]" : "bg-zinc-500"
+                              }`}
+                            />
+                            {item.guest_id ? t.parejaEntro : t.esperandoPareja}
+                          </p>
+                        </div>
+                        <span aria-hidden="true" className="text-2xl text-zinc-500">›</span>
+                      </Link>
+                      {puedeBorrar && (
+                        <div className="shrink-0 pr-2">
+                          <BotonBorrarSala
+                            salaId={item.id}
+                            nombreSala={nombreSala}
+                            idioma={idioma}
+                          />
+                        </div>
+                      )}
                     </div>
-                    <span aria-hidden="true" className="text-2xl text-zinc-500">
-                      ›
-                    </span>
-                  </Link>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <p className="rounded-2xl border border-dashed border-zinc-800 px-4 py-6 text-center text-sm text-zinc-400">
-              Todavía no tienes salas.
+              {t.sinSalas}
             </p>
           )}
         </section>

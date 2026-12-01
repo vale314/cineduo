@@ -9,7 +9,19 @@ import { obtenerPlataformas } from "@/lib/tmdb/providers";
 export async function crearSala() {
   const db = await getSupabase();
   const { data, error } = await db.rpc("create_room");
-  if (error || !data) redirect("/salas?error=crear");
+  if (error) {
+    if (error.message === "CINEDUO_ROOM_LIMIT_TOTAL") {
+      redirect("/salas?error=limite_salas");
+    }
+    if (error.message === "CINEDUO_ROOM_LIMIT_PENDING") {
+      redirect("/salas?error=limite_pendientes");
+    }
+    if (error.code === "28000") redirect("/login");
+    console.error("No se pudo crear la sala:", error.code);
+    redirect("/salas?error=crear");
+  }
+  if (!data) redirect("/salas?error=crear");
+  revalidatePath("/salas");
   redirect("/salas?sala=" + data);
 }
 
@@ -126,4 +138,45 @@ export async function regresarASeleccion(form: FormData) {
 
   revalidatePath("/salas");
   redirect(destino);
+}
+
+
+export type ResultadoBorrarSala =
+  | { ok: true }
+  | { ok: false; error: "sesion" | "no_disponible" | "borrar" };
+
+export async function borrarSalaPendiente(
+  form: FormData,
+): Promise<ResultadoBorrarSala> {
+  const salaId = form.get("sala");
+  if (
+    typeof salaId !== "string" ||
+    !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(salaId)
+  ) {
+    return { ok: false, error: "no_disponible" };
+  }
+
+  const supabase = await getSupabase();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return { ok: false, error: "sesion" };
+
+  const { data, error } = await supabase.rpc("delete_pending_room", {
+    p_room_id: salaId,
+  });
+
+  if (error) {
+    console.error("No se pudo borrar la sala pendiente:", error.code);
+    return {
+      ok: false,
+      error: error.code === "28000" ? "sesion" : "borrar",
+    };
+  }
+
+  if (data !== true) return { ok: false, error: "no_disponible" };
+
+  revalidatePath("/salas");
+  return { ok: true };
 }

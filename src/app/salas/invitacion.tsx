@@ -2,8 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosSalas } from "@/lib/i18n/salas";
 
-export default function Invitacion({ codigo }: { codigo: string }) {
+export default function Invitacion({
+  codigo,
+  idioma = "es",
+}: {
+  codigo: string;
+  idioma?: Idioma;
+}) {
+  const t = obtenerTextosSalas(idioma);
   const router = useRouter();
   const [enlace, setEnlace] = useState("");
   useEffect(() => {
@@ -18,7 +27,7 @@ export default function Invitacion({ codigo }: { codigo: string }) {
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Tu invitación a CineDuo",
+          title: t.tituloCompartir,
           url: url.href,
         });
       } catch {
@@ -34,17 +43,17 @@ export default function Invitacion({ codigo }: { codigo: string }) {
   }
 
   return (
-    <div className="mt-7 space-y-3">
+    <div lang={idioma} className="mt-7 space-y-3">
       <button
         type="button"
         onClick={compartir}
         className="flex min-h-14 w-full items-center justify-center rounded-[14px] border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-5 py-3 font-bold text-white shadow-[0_10px_28px_#e11d3538] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white motion-safe:transition-transform motion-safe:active:scale-[0.98]"
       >
-        Compartir enlace
+        {t.compartirEnlace}
       </button>
 
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-4">
-        <p className="text-sm text-zinc-400">Código de invitación</p>
+        <p className="text-sm text-zinc-400">{t.codigoInvitacion}</p>
         <code className="mt-1 block break-all font-mono text-xl font-semibold tracking-[0.12em] text-white">
           {codigo}
         </code>
@@ -52,7 +61,7 @@ export default function Invitacion({ codigo }: { codigo: string }) {
 
       {enlace && (
         <label className="block rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
-          <span className="text-sm text-zinc-300">Enlace para copiar</span>
+          <span className="text-sm text-zinc-300">{t.enlaceCopiar}</span>
           <input
             readOnly
             value={enlace}

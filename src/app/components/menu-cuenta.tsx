@@ -1,7 +1,12 @@
 import Link from "next/link";
-import MenuDesplegable from "./menu-desplegable";
+import { Suspense } from "react";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getSupabase } from "@/lib/supabase/server";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerIdioma } from "@/lib/i18n/server";
+import { obtenerTextos } from "@/lib/i18n/textos";
+import MenuDesplegable from "./menu-desplegable";
 import { regresarASeleccion } from "../salas/actions";
 
 const iconos = {
@@ -37,21 +42,34 @@ async function cerrarSesion() {
   const supabase = await getSupabase();
   const { error } = await supabase.auth.signOut({ scope: "local" });
   if (error) console.error("Error al cerrar sesión:", error.message);
+  revalidatePath("/", "layout");
   redirect("/login");
 }
 
 const claseOpcion =
   "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#ff6474] active:bg-white/10";
 
-export default function MenuCuenta({ salaId }: { salaId?: string }) {
+function ContenidoMenu({
+  salaId,
+  idioma,
+}: {
+  salaId?: string;
+  idioma: Idioma;
+}) {
+  const t = obtenerTextos(idioma).cuenta;
+
   return (
     <MenuDesplegable>
-      <summary className="flex size-12 cursor-pointer list-none items-center justify-center rounded-xl border border-zinc-700 bg-black/80 text-white hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474] [&::-webkit-details-marker]:hidden">
+      <summary
+        lang={idioma}
+        className="flex size-12 cursor-pointer list-none items-center justify-center rounded-xl border border-zinc-700 bg-black/80 text-white hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474] [&::-webkit-details-marker]:hidden"
+      >
         <Icono nombre="menu" />
-        <span className="sr-only">Menú de cuenta</span>
+        <span className="sr-only">{t.menu}</span>
       </summary>
       <nav
-        aria-label="Cuenta"
+        lang={idioma}
+        aria-label={t.etiqueta}
         className="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-zinc-800 bg-black p-2 shadow-[0_16px_42px_#0009]"
       >
         <Link
@@ -59,38 +77,65 @@ export default function MenuCuenta({ salaId }: { salaId?: string }) {
           className={claseOpcion}
         >
           <Icono nombre="perfil" />
-          Mi perfil
+          {t.perfil}
         </Link>
         <Link href="/salas" className={claseOpcion}>
           <Icono nombre="salas" />
-          Mis salas
+          {t.salas}
         </Link>
         <Link
           href={salaId ? `/salas/${salaId}/favoritos` : "/favoritos"}
           className={claseOpcion}
         >
           <Icono nombre="favoritos" />
-          Favoritos
+          {t.favoritos}
         </Link>
         {salaId && (
           <form action={regresarASeleccion}>
             <input type="hidden" name="sala" value={salaId} />
             <button type="submit" className={claseOpcion}>
               <Icono nombre="plataformas" />
-              Cambiar plataformas
+              {t.plataformas}
             </button>
           </form>
         )}
-        <form
-          action={cerrarSesion}
-          className="mt-1 border-t border-zinc-800 pt-1"
-        >
+        <form action={cerrarSesion} className="mt-1 border-t border-zinc-800 pt-1">
           <button type="submit" className={claseOpcion}>
             <Icono nombre="salir" />
-            Cerrar sesión
+            {t.salir}
           </button>
         </form>
       </nav>
     </MenuDesplegable>
+  );
+}
+
+async function MenuConIdioma({ salaId }: { salaId?: string }) {
+  const idioma = await obtenerIdioma();
+  return <ContenidoMenu salaId={salaId} idioma={idioma} />;
+}
+
+export default function MenuCuenta({
+  salaId,
+  idioma,
+}: {
+  salaId?: string;
+  idioma?: Idioma;
+}) {
+  if (idioma) return <ContenidoMenu salaId={salaId} idioma={idioma} />;
+
+  return (
+    <Suspense
+      fallback={
+        <div
+          aria-hidden="true"
+          className="flex size-12 items-center justify-center rounded-xl border border-zinc-700 bg-black/80 text-zinc-500"
+        >
+          <Icono nombre="menu" />
+        </div>
+      }
+    >
+      <MenuConIdioma salaId={salaId} />
+    </Suspense>
   );
 }
