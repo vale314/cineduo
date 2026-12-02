@@ -16,10 +16,14 @@ export default async function AccionesTitulo({
   salaId,
   tipo,
   tituloId,
+  tituloNombre,
+  poster,
 }: {
   salaId: string;
   tipo: "movie" | "tv";
   tituloId: number;
+  tituloNombre?: string;
+  poster?: string | null;
 }) {
   const { supabase, user } = await contextoFavoritos(salaId);
   const idioma = await obtenerIdioma();
@@ -68,8 +72,8 @@ export default async function AccionesTitulo({
             tipo={tipo}
             tituloId={tituloId}
             accion={guardado.watched_at ? "pendiente" : "visto"}
-            tituloNombre={guardado.title}
-            poster={guardado.poster_path}
+            tituloNombre={tituloNombre ?? guardado.title}
+            poster={poster === undefined ? guardado.poster_path : poster}
             calificacionInicial={calificacion}
           >
             {guardado.watched_at ? t.regresarPorVer : t.marcarVista}

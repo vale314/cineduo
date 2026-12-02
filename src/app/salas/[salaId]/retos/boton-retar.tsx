@@ -1,6 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosCartelera, traducirErrorCrearReto } from "@/lib/i18n/cartelera";
 import { abrirReto, avisarCambioReto, type ModoReto } from "@/lib/retos";
 import { crearReto } from "./actions";
 import DialogoReto from "./dialogo-reto";
@@ -9,11 +11,14 @@ export default function BotonRetar({
   salaId,
   tipo,
   tituloId,
+  idioma = "es",
 }: {
   salaId: string;
   tipo: "movie" | "tv";
   tituloId: number;
+  idioma?: Idioma;
 }) {
+  const t = obtenerTextosCartelera(idioma).retos;
   const enviando = useRef(false);
   const [abierto, setAbierto] = useState(false);
   const [modo, setModo] = useState<ModoReto | null>(null);
@@ -34,13 +39,13 @@ export default function BotonRetar({
     try {
       const resultado = await crearReto(form);
       if (resultado.error || !resultado.id) {
-        setError(resultado.error || "No pudimos confirmar el envío.");
+        setError(traducirErrorCrearReto(resultado.error, idioma));
         return;
       }
       avisarCambioReto(salaId);
       setEnviado(resultado.id);
     } catch {
-      setError("No pudimos confirmar el envío. Inténtalo otra vez.");
+      setError(t.errorConfirmar);
     } finally {
       enviando.current = false;
       setPendiente(false);
@@ -60,13 +65,14 @@ export default function BotonRetar({
           }}
           className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-5 py-3 text-sm font-bold text-white shadow-[0_8px_24px_#e11d352b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <span aria-hidden="true">🔥</span>Retar a mi pareja
+          <span aria-hidden="true">🔥</span>{t.retar}
         </button>
       </div>
       {abierto && (
         <DialogoReto
           tipo="modo"
-          titulo="¿Cómo elegimos el juego?"
+          idioma={idioma}
+          titulo={t.elegirModo}
           bloquearCierre={pendiente}
           solicitarCierre={Boolean(enviado)}
           onCerrar={cerrarModo}
@@ -79,8 +85,8 @@ export default function BotonRetar({
             <fieldset disabled={pendiente} className="border-0 p-0">
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { id: "roulette", icono: "🎡", nombre: "Ruleta" },
-                  { id: "partner", icono: "💑", nombre: "Que mi pareja elija" },
+                  { id: "roulette", icono: "🎡", nombre: t.ruleta },
+                  { id: "partner", icono: "💑", nombre: t.parejaElige },
                 ].map((opcion) => (
                   <button
                     key={opcion.id}
@@ -103,7 +109,7 @@ export default function BotonRetar({
                 disabled={!modo || pendiente}
                 className="mt-5 min-h-12 w-full rounded-xl border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-4 font-bold text-white disabled:opacity-40"
               >
-                {pendiente ? "Enviando…" : "Enviar reto"}
+                {pendiente ? t.enviando : t.enviar}
               </button>
             </fieldset>
             {error && (

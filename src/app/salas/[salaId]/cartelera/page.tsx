@@ -3,7 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { getSupabase } from "@/lib/supabase/server";
+import { obtenerContextoIdioma } from "@/lib/i18n/server";
+import type { Idioma } from "@/lib/i18n/config";
+import {
+  obtenerTextosCartelera,
+  formatearTextoCartelera,
+} from "@/lib/i18n/cartelera";
 import {
   obtenerFichaCompartida,
   obtenerGeneros,
@@ -22,6 +27,13 @@ import EstadoSala from "../../estado-sala";
 import MenuCuenta from "../../../components/menu-cuenta";
 import EncabezadoCartelera from "./encabezado-cartelera";
 import SelectorOrden from "./selector-orden";
+import FechaEstreno from "./fecha-estreno";
+import RepartoTitulo, { CargandoReparto } from "./reparto-titulo";
+import {
+  EnlaceFichaCartelera,
+  VolverCartelera,
+  MemoriaCartelera,
+} from "./memoria-cartelera";
 import AccionesTitulo from "../favoritos/acciones-titulo";
 import BotonRetar from "../retos/boton-retar";
 
@@ -37,10 +49,7 @@ type Props = {
   }>;
 };
 
-const TIPOS_CARTELERA = [
-  { tipo: "movie", etiqueta: "Películas" },
-  { tipo: "tv", etiqueta: "Series" },
-] as const;
+const TIPOS_CARTELERA = ["movie", "tv"] as const;
 
 export default function CarteleraPage(props: Props) {
   return (
@@ -60,10 +69,8 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
   const rutaSala = `/salas?sala=${salaId}`;
   const rutaCartelera = `/salas/${salaId}/cartelera`;
 
-  const supabase = await getSupabase();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user, idioma } = await obtenerContextoIdioma();
+  const t = obtenerTextosCartelera(idioma);
 
   if (!user) redirect("/login");
 
@@ -73,7 +80,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     .eq("id", salaId)
     .maybeSingle();
 
-  if (errorSala) throw new Error("No se pudo cargar la sala.");
+  if (errorSala) throw new Error(t.errorSala);
   if (!sala) redirect("/salas");
 
   if (user.id !== sala.owner_id && user.id !== sala.guest_id) {
@@ -99,7 +106,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     .eq("room_id", salaId);
 
   if (errorPreferencias) {
-    throw new Error("No se pudieron cargar las selecciones de la sala.");
+    throw new Error(t.errorSelecciones);
   }
 
   const anfitrion = preferencias.find((fila) => fila.user_id === sala.owner_id);
@@ -122,7 +129,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
   const busqueda = typeof q === "string" ? q.trim().slice(0, 100) : "";
   const orden = busqueda ? ORDEN_PREDETERMINADO : normalizarOrden(ordenParam);
 
-  const generos = await obtenerGeneros(tipo).catch((error: unknown) => {
+  const generos = await obtenerGeneros(tipo, idioma).catch((error: unknown) => {
     console.error("No se pudieron cargar los géneros:", error);
     return [];
   });
@@ -172,6 +179,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
       invitado,
       tipo,
       tituloId,
+      idioma,
     ).catch((error: unknown) => {
       console.error("No se pudo cargar la ficha:", error);
       return undefined;
@@ -196,6 +204,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
 
         <FichaTitulo
           ficha={ficha}
+          idioma={idioma}
           soyAnfitrion={soyAnfitrion}
           rutaResultados={rutaResultados}
           salaId={salaId}
@@ -214,6 +223,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
     generoId || undefined,
     busqueda,
     orden,
+    idioma,
   ).catch((error: unknown) => {
     console.error("No se pudo cargar la cartelera:", error);
     return null;
@@ -222,8 +232,16 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
   const separadorFicha = rutaResultados.includes("?") ? "&" : "?";
 
   return (
-    <main className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-6 text-white sm:px-8 sm:pt-10">
+    <main
+      lang={idioma}
+      data-cartelera-resultados={rutaResultados}
+      className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-6 text-white sm:px-8 sm:pt-10"
+    >
       <EstadoSala salaId={salaId} usuarioId={user.id} />
+      <MemoriaCartelera
+        key={`catalogo-${rutaResultados}`}
+        rutaResultados={rutaResultados}
+      />
 
       <div
         aria-hidden="true"
@@ -255,24 +273,24 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
         <EncabezadoCartelera>
           <Link
             href={`${rutaCartelera}#inicio-cartelera`}
-            aria-label="CineDuo, inicio de la cartelera"
+            aria-label={t.inicio}
             className="rounded-md text-2xl font-extrabold tracking-[-0.07em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
           >
             Cine<span className="text-[#ff4354]">Duo</span>
           </Link>
 
-          <MenuCuenta salaId={salaId} />
+          <MenuCuenta salaId={salaId} idioma={idioma} />
         </EncabezadoCartelera>
 
         <h1 className="mt-6 text-3xl font-extrabold leading-tight tracking-tight sm:mt-8 sm:text-5xl">
-          {tipo === "tv" ? "Series para los dos" : "Películas para los dos"}
+          {tipo === "tv" ? t.seriesDos : t.peliculasDos}
         </h1>
 
         <nav
-          aria-label="Tipo de cartelera"
+          aria-label={t.tipoCartelera}
           className="mt-5 inline-grid grid-cols-2 gap-1 rounded-[14px] border border-zinc-800 bg-zinc-950 p-1"
         >
-          {TIPOS_CARTELERA.map(({ tipo: opcion, etiqueta }) => {
+          {TIPOS_CARTELERA.map((opcion) => {
             const activo = tipo === opcion;
 
             return (
@@ -288,7 +306,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
                     : "text-zinc-300 hover:bg-white/10"
                 }`}
               >
-                {etiqueta}
+                {t.tipos[opcion]}
               </Link>
             );
           })}
@@ -303,7 +321,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
           {tipo === "tv" && <input type="hidden" name="tipo" value="series" />}
 
           <label htmlFor="buscar-titulo" className="sr-only">
-            Buscar por título
+            {t.buscarTitulo}
           </label>
 
           <input
@@ -313,9 +331,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             type="search"
             defaultValue={busqueda}
             maxLength={100}
-            placeholder={
-              tipo === "tv" ? "Buscar una serie…" : "Buscar una película…"
-            }
+            placeholder={tipo === "tv" ? t.buscarSerie : t.buscarPelicula}
             className="min-h-12 min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 text-base text-white placeholder:text-zinc-400 focus:border-[#ff4354] focus:outline-none"
           />
 
@@ -323,14 +339,14 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             type="submit"
             className="min-h-12 shrink-0 rounded-xl border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-4 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white motion-safe:active:scale-[0.98]"
           >
-            Buscar
+            {t.buscar}
           </button>
         </Form>
 
         {busqueda && (
           <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-300">
             <span className="min-w-0 break-words">
-              Resultados para «{busqueda}»
+              {formatearTextoCartelera(t.resultados, { busqueda })}
             </span>
             <Link
               href={enlaceCartelera(1, 0, tipo, "", ORDEN_PREDETERMINADO)}
@@ -338,17 +354,17 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
               scroll={false}
               className="font-semibold text-[#ff6474]"
             >
-              Limpiar búsqueda
+              {t.limpiar}
             </Link>
           </p>
         )}
 
         {generos.length > 0 && (
           <nav
-            aria-label="Filtrar por género"
+            aria-label={t.filtrarGenero}
             className="mt-4 flex gap-2 overflow-x-auto px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {[{ id: 0, name: "Todos" }, ...generos].map((genero) => {
+            {[{ id: 0, name: t.todos }, ...generos].map((genero) => {
               const activo = genero.id === generoId;
 
               return (
@@ -379,6 +395,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
 
         <SelectorOrden
           key={`${tipo}-${generoId}-${busqueda}-${orden}`}
+          idioma={idioma}
           orden={orden}
           enBusqueda={Boolean(busqueda)}
           opciones={ORDENES_CARTELERA.map(({ valor }) => ({
@@ -392,16 +409,13 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             role="alert"
             className="mt-6 rounded-xl border border-red-900 bg-red-950/50 p-4 text-sm text-red-200"
           >
-            No pudimos cargar la cartelera. Recarga la página para intentarlo
-            otra vez.
+            {t.errorCartelera}
           </p>
         ) : (
           <>
             {cartelera.titulos.length === 0 ? (
               <p className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-300">
-                {cartelera.hayMas
-                  ? "Esta página no tiene coincidencias. Prueba la siguiente."
-                  : "No encontramos coincidencias en esta página."}
+                {cartelera.hayMas ? t.sinCoincidenciasMas : t.sinCoincidencias}
               </p>
             ) : (
               <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4">
@@ -415,10 +429,11 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
                     : item.plataformasAnfitrion;
 
                   return (
-                    <article key={`${tipo}-${item.id}`} className="min-w-0">
-                      <Link
+                    <article key={`${tipo}-${item.id}`} data-titulo-cartelera={item.id} className="min-w-0">
+                      <EnlaceFichaCartelera
                         href={`${rutaResultados}${separadorFicha}titulo=${item.id}`}
-                        prefetch={false}
+                        rutaResultados={rutaResultados}
+                        tituloId={item.id}
                         className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
                       >
                         <div className="aspect-[2/3] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 group-hover:border-[#ff4354] motion-safe:transition-colors">
@@ -437,22 +452,27 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
                         <h2 className="mt-2.5 break-words text-sm font-bold leading-snug text-white sm:text-base">
                           {item.titulo}
                         </h2>
-                      </Link>
+                        <FechaEstreno
+                          fecha={item.fechaEstreno}
+                          idioma={idioma}
+                        />
+                      </EnlaceFichaCartelera>
 
-                      <div className="mt-2 space-y-1 break-words text-xs leading-relaxed text-zinc-400">
+                      {/*coments*/}
+                      {/* <div className="mt-2 space-y-1 break-words text-xs leading-relaxed text-zinc-400">
                         <p>
-                          <strong className="text-zinc-200">Tú:</strong>{" "}
+                          <strong className="text-zinc-200">{t.tu}:</strong>{" "}
                           {servicios
                             .map((servicio) => servicio.provider_name)
                             .join(", ")}
                         </p>
                         <p>
-                          <strong className="text-zinc-200">Tu pareja:</strong>{" "}
+                          <strong className="text-zinc-200">{t.pareja}:</strong>{" "}
                           {serviciosPareja
                             .map((servicio) => servicio.provider_name)
                             .join(", ")}
                         </p>
-                      </div>
+                      </div> */}
                     </article>
                   );
                 })}
@@ -460,16 +480,13 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
             )}
 
             {(pagina > 1 || cartelera.hayMas) && (
-              <nav
-                aria-label="Páginas de la cartelera"
-                className="mt-7 flex gap-3"
-              >
+              <nav aria-label={t.paginas} className="mt-7 flex gap-3">
                 {pagina > 1 && (
                   <Link
                     href={enlaceCartelera(pagina - 1)}
                     className="inline-flex min-h-11 items-center rounded-xl border border-zinc-800 bg-zinc-950 px-4 text-sm font-semibold text-[#ff6474]"
                   >
-                    ← Anterior
+                    {t.anterior}
                   </Link>
                 )}
                 {cartelera.hayMas && (
@@ -477,15 +494,13 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
                     href={enlaceCartelera(pagina + 1)}
                     className="ml-auto inline-flex min-h-11 items-center rounded-xl border border-zinc-800 bg-zinc-950 px-4 text-sm font-semibold text-[#ff6474]"
                   >
-                    Siguiente →
+                    {t.siguiente}
                   </Link>
                 )}
               </nav>
             )}
 
-            <p className="mt-6 text-xs text-zinc-400">
-              Disponibilidad de JustWatch vía TMDB.
-            </p>
+            <p className="mt-6 text-xs text-zinc-400">{t.disponibilidad}</p>
           </>
         )}
       </div>
@@ -496,6 +511,7 @@ async function ContenidoCartelera({ params, searchParams }: Props) {
 type FichaTituloProps = {
   ficha: Awaited<ReturnType<typeof obtenerFichaCompartida>> | undefined;
   soyAnfitrion: boolean;
+  idioma: Idioma;
   rutaResultados: string;
   salaId: string;
   tipo: TipoCatalogo;
@@ -505,11 +521,13 @@ type FichaTituloProps = {
 function FichaTitulo({
   ficha,
   soyAnfitrion,
+  idioma,
   rutaResultados,
   salaId,
   tipo,
   tituloId,
 }: FichaTituloProps) {
+  const t = obtenerTextosCartelera(idioma);
   const posterUrl = ficha?.poster
     ? `https://image.tmdb.org/t/p/w342${ficha.poster}`
     : null;
@@ -526,13 +544,13 @@ function FichaTitulo({
   const plataformas = ficha
     ? [
         {
-          persona: "Tú",
+          persona: t.tu,
           servicios: soyAnfitrion
             ? ficha.plataformasAnfitrion
             : ficha.plataformasInvitado,
         },
         {
-          persona: "Tu pareja",
+          persona: t.pareja,
           servicios: soyAnfitrion
             ? ficha.plataformasInvitado
             : ficha.plataformasAnfitrion,
@@ -541,7 +559,15 @@ function FichaTitulo({
     : [];
 
   return (
-    <main className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-5 text-white sm:px-8 sm:pt-8">
+    <main
+      lang={idioma}
+      className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-5 text-white sm:px-8 sm:pt-8"
+    >
+      <MemoriaCartelera
+        key={`ficha-${rutaResultados}-${tituloId}`}
+        rutaResultados={rutaResultados}
+        tituloId={tituloId}
+      />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[30rem] overflow-hidden"
@@ -570,21 +596,22 @@ function FichaTitulo({
         <EncabezadoCartelera>
           <Link
             href={`/salas/${salaId}/cartelera#inicio-cartelera`}
-            aria-label="CineDuo, inicio de la cartelera"
+            aria-label={t.inicio}
             className="rounded-md text-2xl font-extrabold tracking-[-0.07em] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#ff6474]"
           >
             Cine<span className="text-[#ff4354]">Duo</span>
           </Link>
 
-          <MenuCuenta salaId={salaId} />
+          <MenuCuenta salaId={salaId} idioma={idioma} />
         </EncabezadoCartelera>
-        <Link
-          href={rutaResultados}
+        <VolverCartelera
+          rutaResultados={rutaResultados}
+          tituloId={tituloId}
           className="inline-flex min-h-11 items-center mt-3 gap-2 rounded-xl border border-white/10 bg-black/70 px-3 text-sm font-semibold text-[#ff6474] hover:border-[#ff4354] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474]"
         >
           <span aria-hidden="true">←</span>
-          Volver a la cartelera
-        </Link>
+          {t.volver}
+        </VolverCartelera>
 
         {ficha ? (
           <article className="mt-7">
@@ -592,7 +619,9 @@ function FichaTitulo({
               {posterUrl && (
                 <Image
                   src={posterUrl}
-                  alt={`Póster de ${ficha.titulo}`}
+                  alt={formatearTextoCartelera(t.poster, {
+                    titulo: ficha.titulo,
+                  })}
                   width={342}
                   height={513}
                   unoptimized
@@ -604,26 +633,40 @@ function FichaTitulo({
                 <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight sm:text-5xl">
                   {ficha.titulo}
                 </h1>
+                <FechaEstreno
+                  fecha={ficha.fechaEstreno}
+                  idioma={idioma}
+                  className="mt-2 text-sm text-zinc-400"
+                />
                 <AccionesTitulo
                   salaId={salaId}
                   tipo={tipo}
                   tituloId={tituloId}
+                  tituloNombre={ficha.titulo}
+                  poster={ficha.poster}
                 />
-                <BotonRetar salaId={salaId} tipo={tipo} tituloId={tituloId} />
+                <BotonRetar
+                  salaId={salaId}
+                  tipo={tipo}
+                  tituloId={tituloId}
+                  idioma={idioma}
+                />
               </div>
             </div>
 
             {ficha.trailerUrl && (
               <section aria-labelledby="ficha-trailer" className="mt-8">
                 <h2 id="ficha-trailer" className="text-lg font-bold">
-                  Tráiler
+                  {t.trailer}
                 </h2>
 
                 {trailerEmbedUrl && (
                   <div className="mt-3 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950">
                     <iframe
                       src={`${trailerEmbedUrl}?playsinline=1`}
-                      title={`Tráiler de ${ficha.titulo}`}
+                      title={formatearTextoCartelera(t.trailerTitulo, {
+                        titulo: ficha.titulo,
+                      })}
                       loading="lazy"
                       referrerPolicy="strict-origin-when-cross-origin"
                       allow="encrypted-media; picture-in-picture; fullscreen"
@@ -639,7 +682,7 @@ function FichaTitulo({
                   rel="noopener noreferrer"
                   className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-[#ff6474]"
                 >
-                  Abrir en YouTube
+                  {t.abrirYoutube}
                 </a>
               </section>
             )}
@@ -647,16 +690,16 @@ function FichaTitulo({
             <div className="mt-8 grid gap-7 border-t border-zinc-900 pt-6 md:grid-cols-[minmax(0,1fr)_17rem] md:gap-8">
               <section aria-labelledby="ficha-sinopsis">
                 <h2 id="ficha-sinopsis" className="text-lg font-bold">
-                  Sinopsis
+                  {t.sinopsis}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-zinc-300 sm:text-base">
-                  {ficha.sinopsis ?? "No hay una sinopsis disponible."}
+                  {ficha.sinopsis ?? t.sinSinopsis}
                 </p>
               </section>
 
               <section aria-labelledby="ficha-disponibilidad">
                 <h2 id="ficha-disponibilidad" className="text-lg font-bold">
-                  Dónde verlo
+                  {t.dondeVer}
                 </h2>
 
                 <dl className="mt-3 divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-zinc-950 px-4">
@@ -675,20 +718,24 @@ function FichaTitulo({
                   ))}
                 </dl>
 
-                <p className="mt-3 text-xs text-zinc-500">
-                  Disponibilidad de JustWatch vía TMDB.
-                </p>
+                <p className="mt-3 text-xs text-zinc-500">{t.disponibilidad}</p>
               </section>
             </div>
+            <Suspense fallback={<CargandoReparto idioma={idioma} />}>
+              <RepartoTitulo
+                tipo={tipo}
+                tituloId={tituloId}
+                idioma={idioma}
+                creadores={ficha.creadores}
+              />
+            </Suspense>
           </article>
         ) : (
           <p
             role={ficha === null ? "status" : "alert"}
             className="mt-6 rounded-xl border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-300"
           >
-            {ficha === null
-              ? "Este título ya no aparece incluido para los dos."
-              : "No pudimos cargar la ficha. Recarga la página para volver a intentar."}
+            {ficha === null ? t.tituloNoDisponible : t.errorFicha}
           </p>
         )}
       </div>

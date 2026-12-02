@@ -1,6 +1,8 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosCartelera } from "@/lib/i18n/cartelera";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 export default function DialogoReto({
@@ -10,14 +12,17 @@ export default function DialogoReto({
   solicitarCierre,
   onCerrar,
   tipo = "reto",
+  idioma = "es",
 }: {
   titulo: string;
   tipo?: "modo" | "reto";
+  idioma?: Idioma;
   children: ReactNode;
   bloquearCierre: boolean;
   solicitarCierre: boolean;
   onCerrar: () => void;
 }) {
+  const t = obtenerTextosCartelera(idioma).retos;
   const panel = useRef<HTMLDialogElement>(null);
   const alCerrar = useRef(onCerrar);
   const [cerradoPorUsuario, setCerradoPorUsuario] = useState(false);
@@ -59,6 +64,7 @@ export default function DialogoReto({
 
   return createPortal(
     <dialog
+      lang={idioma}
       ref={panel}
       data-ventana-reto
       data-tipo-dialogo={tipo}
@@ -139,7 +145,7 @@ export default function DialogoReto({
           <button
             type="button"
             onClick={cerrar}
-            aria-label="Cerrar ventana"
+            aria-label={t.cerrar}
             className="absolute right-2 top-2 flex size-11 items-center justify-center rounded-full text-3xl text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
           >
             ×

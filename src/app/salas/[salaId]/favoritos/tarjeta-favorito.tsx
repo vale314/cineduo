@@ -7,9 +7,10 @@ import {
 
 import Link from "next/link";
 import type { Favorito, Participante } from "@/lib/favoritos";
+import { obtenerTituloParaLista } from "@/lib/tmdb/cartelera";
 import FormularioFavorito from "./formulario-favorito";
 
-export default function TarjetaFavorito({
+export default async function TarjetaFavorito({
   item,
   nombres,
   usuarioId,
@@ -23,6 +24,10 @@ export default function TarjetaFavorito({
   idioma?: Idioma;
 }) {
   const t = obtenerTextosFavoritos(idioma);
+  const localizada = await obtenerTituloParaLista(item.media_type, item.tmdb_id, idioma)
+    .catch(() => null);
+  const titulo = localizada?.titulo || item.title;
+  const poster = localizada?.poster ?? item.poster_path;
   const nombreAgrego =
     nombres.find((persona) => persona.user_id === item.added_by)
       ?.display_name ?? t.participante;
@@ -40,9 +45,9 @@ export default function TarjetaFavorito({
         className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff4354]"
       >
         <div className="aspect-[2/3] overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 group-hover:border-[#ff4354]">
-          {item.poster_path && (
+          {poster && (
             <Image
-              src={`https://image.tmdb.org/t/p/w342${item.poster_path}`}
+              src={`https://image.tmdb.org/t/p/w342${poster}`}
               alt=""
               width={342}
               height={513}
@@ -52,7 +57,7 @@ export default function TarjetaFavorito({
           )}
         </div>
         <h3 className="mt-2 break-words text-sm font-bold leading-snug">
-          {item.title}
+          {titulo}
         </h3>
       </Link>
       <p className="mt-1 text-xs text-zinc-400">{formatearTextoFavoritos(t.agregadaPor, { nombre: nombreAgrego })}</p>
@@ -117,8 +122,8 @@ export default function TarjetaFavorito({
           tipo={item.media_type}
           tituloId={item.tmdb_id}
           accion={item.watched_at ? "pendiente" : "visto"}
-          tituloNombre={item.title}
-          poster={item.poster_path}
+          tituloNombre={titulo}
+          poster={poster}
           calificacionInicial={miNota}
         >
           {item.watched_at ? t.volverPorVer : t.marcarVista}

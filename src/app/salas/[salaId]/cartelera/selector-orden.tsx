@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useTransition } from "react";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosCartelera } from "@/lib/i18n/cartelera";
 import { useRouter } from "next/navigation";
 import {
   ORDENES_CARTELERA,
@@ -9,11 +11,13 @@ import {
 
 type Props = {
   orden: OrdenCartelera;
+  idioma?: Idioma;
   enBusqueda: boolean;
   opciones: { valor: OrdenCartelera; href: string }[];
 };
 
-export default function SelectorOrden({ orden, enBusqueda, opciones }: Props) {
+export default function SelectorOrden({ orden, enBusqueda, opciones, idioma = "es" }: Props) {
+  const t = obtenerTextosCartelera(idioma);
   const router = useRouter();
   const id = useId();
   const [pendiente, iniciarTransicion] = useTransition();
@@ -22,7 +26,7 @@ export default function SelectorOrden({ orden, enBusqueda, opciones }: Props) {
     <div className="mt-4" aria-busy={pendiente}>
       <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
         <label htmlFor={id} className="text-sm text-zinc-300">
-          Ordenar por
+          {t.ordenar}
         </label>
 
         <div className="relative max-w-full">
@@ -46,11 +50,11 @@ export default function SelectorOrden({ orden, enBusqueda, opciones }: Props) {
             className="min-h-11 max-w-full appearance-none rounded-xl border border-zinc-800 bg-zinc-950 py-2 pl-3 pr-10 text-sm font-semibold text-white [color-scheme:dark] hover:border-zinc-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ff6474] disabled:cursor-default disabled:opacity-65"
           >
             {enBusqueda ? (
-              <option value="relevancia">Relevancia</option>
+              <option value="relevancia">{t.relevancia}</option>
             ) : (
               ORDENES_CARTELERA.map((opcion) => (
                 <option key={opcion.valor} value={opcion.valor}>
-                  {opcion.etiqueta}
+                  {t.orden[opcion.valor]}
                 </option>
               ))
             )}
@@ -74,13 +78,13 @@ export default function SelectorOrden({ orden, enBusqueda, opciones }: Props) {
       {(enBusqueda || orden === "valoradas") && (
         <p id={`${id}-nota`} className="mt-2 text-right text-xs text-zinc-400">
           {enBusqueda
-            ? "Las búsquedas se ordenan por relevancia."
-            : "Calificaciones de TMDB con al menos 200 votos."}
+            ? t.notaBusqueda
+            : t.notaValoradas}
         </p>
       )}
 
       <span role="status" className="sr-only">
-        {pendiente ? "Ordenando títulos…" : ""}
+        {pendiente ? t.ordenando : ""}
       </span>
     </div>
   );
