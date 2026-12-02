@@ -2,6 +2,8 @@
 
 import { useActionState, useState, type ReactNode } from "react";
 import { modificarFavorito } from "./actions";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosFavoritos } from "@/lib/i18n/favoritos";
 import VentanaVista from "./ventana-vista";
 
 export const claseBotonFavorito =
@@ -17,6 +19,7 @@ export default function FormularioFavorito({
   tituloNombre,
   poster = null,
   calificacionInicial = 0,
+  idioma = "es",
 }: {
   salaId: string;
   tipo: "movie" | "tv";
@@ -27,7 +30,9 @@ export default function FormularioFavorito({
   tituloNombre?: string;
   poster?: string | null;
   calificacionInicial?: number;
+  idioma?: Idioma;
 }) {
+  const t = obtenerTextosFavoritos(idioma);
   const [abierta, setAbierta] = useState(false);
   const [estado, action, pendiente] = useActionState(modificarFavorito, {
     error: "",
@@ -38,6 +43,7 @@ export default function FormularioFavorito({
     return (
       <>
         <button
+          lang={idioma}
           type="button"
           className={className}
           onClick={() => setAbierta(true)}
@@ -46,10 +52,11 @@ export default function FormularioFavorito({
         </button>
         {abierta && (
           <VentanaVista
+            idioma={idioma}
             salaId={salaId}
             tipo={tipo}
             tituloId={tituloId}
-            titulo={tituloNombre ?? "Título"}
+            titulo={tituloNombre ?? t.tituloGenerico}
             poster={poster}
             calificacionInicial={calificacionInicial}
             onCerrar={() => setAbierta(false)}
@@ -60,7 +67,7 @@ export default function FormularioFavorito({
   }
 
   return (
-    <form action={action}>
+    <form lang={idioma} action={action}>
       <input type="hidden" name="sala" value={salaId} />
       <input type="hidden" name="tipo" value={tipo} />
       <input type="hidden" name="titulo" value={tituloId} />
@@ -74,7 +81,7 @@ export default function FormularioFavorito({
           children
         ) : (
           <button type="submit" className={className} disabled={pendiente}>
-            {pendiente ? "Guardando…" : children}
+            {pendiente ? t.guardando : children}
           </button>
         )}
       </fieldset>

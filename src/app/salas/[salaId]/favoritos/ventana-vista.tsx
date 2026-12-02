@@ -1,6 +1,12 @@
 "use client";
 
 import Image from "next/image";
+import type { Idioma } from "@/lib/i18n/config";
+import {
+  obtenerTextosFavoritos,
+  formatearTextoFavoritos,
+} from "@/lib/i18n/favoritos";
+
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -14,6 +20,7 @@ export default function VentanaVista({
   poster,
   calificacionInicial = 0,
   onCerrar,
+  idioma = "es",
 }: {
   salaId: string;
   tipo: "movie" | "tv";
@@ -22,7 +29,9 @@ export default function VentanaVista({
   poster: string | null;
   calificacionInicial?: number;
   onCerrar: () => void;
+  idioma?: Idioma;
 }) {
+  const t = obtenerTextosFavoritos(idioma);
   const router = useRouter();
   const dialogo = useRef<HTMLDialogElement>(null);
   const guardando = useRef(false);
@@ -84,7 +93,7 @@ export default function VentanaVista({
     if (guardando.current || cerrandoRef.current) return;
 
     if (!calificacion) {
-      setError("Selecciona tus estrellas para continuar.");
+      setError(t.seleccionaEstrellas);
       return;
     }
 
@@ -101,7 +110,7 @@ export default function VentanaVista({
         return;
       }
     } catch {
-      setError("No pudimos confirmar el guardado. Inténtalo otra vez.");
+      setError(t.errorConfirmar);
       return;
     } finally {
       guardando.current = false;
@@ -113,6 +122,7 @@ export default function VentanaVista({
 
   return createPortal(
     <dialog
+      lang={idioma}
       ref={dialogo}
       data-calificacion-abierta
       data-cerrando={cerrando ? "true" : undefined}
@@ -203,7 +213,7 @@ export default function VentanaVista({
           type="button"
           onClick={cerrar}
           disabled={pendiente}
-          aria-label="Cerrar ventana"
+          aria-label={t.cerrarVentana}
           className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full text-3xl text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#ff6474] disabled:opacity-40"
         >
           ×
@@ -212,7 +222,7 @@ export default function VentanaVista({
         {poster ? (
           <Image
             src={`https://image.tmdb.org/t/p/w342${poster}`}
-            alt={`Póster de ${titulo}`}
+            alt={formatearTextoFavoritos(t.poster, { titulo })}
             width={342}
             height={513}
             unoptimized
@@ -234,8 +244,8 @@ export default function VentanaVista({
 
         <p id={pregunta} className="mt-5 text-base font-medium text-white">
           {tipo === "tv"
-            ? "¿Qué te pareció la serie?"
-            : "¿Qué te pareció la película?"}
+            ? t.preguntaSerie
+            : t.preguntaPelicula}
         </p>
 
         <form action={confirmar} className="mt-3" aria-busy={pendiente}>
@@ -246,7 +256,7 @@ export default function VentanaVista({
 
           <fieldset disabled={pendiente} className="border-0 p-0">
             <legend className="sr-only">
-              Tu calificación de 1 a 5 estrellas
+              {t.escalaCalificacion}
             </legend>
 
             <div
@@ -262,7 +272,7 @@ export default function VentanaVista({
                     setCalificacion(valor);
                     setError("");
                   }}
-                  aria-label={`${valor} de 5 estrellas`}
+                  aria-label={formatearTextoFavoritos(t.estrellas, { numero: valor })}
                   aria-pressed={calificacion === valor}
                   className={`flex size-11 items-center justify-center rounded-lg text-4xl focus-visible:outline-2 focus-visible:outline-white motion-safe:transition-colors motion-safe:duration-150 motion-safe:active:scale-95 ${
                     valor <= calificacion ? "text-[#ff4354]" : "text-zinc-600"
@@ -274,7 +284,7 @@ export default function VentanaVista({
             </div>
 
             <p role="status" className="mt-2 min-h-5 text-sm text-zinc-300">
-              {calificacion ? `${calificacion} de 5` : ""}
+              {calificacion ? formatearTextoFavoritos(t.nota, { numero: calificacion }) : ""}
             </p>
 
             <button
@@ -282,7 +292,7 @@ export default function VentanaVista({
               disabled={!calificacion || pendiente}
               className="mt-4 min-h-12 w-full rounded-xl border border-[#ef3448] bg-linear-to-b from-[#d5152b] to-[#ab0c20] px-4 font-bold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-40 motion-safe:transition-opacity"
             >
-              {pendiente ? "Guardando…" : "Listo"}
+              {pendiente ? t.guardando : t.listo}
             </button>
           </fieldset>
 

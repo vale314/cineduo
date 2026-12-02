@@ -1,4 +1,10 @@
 import Link from "next/link";
+import { obtenerIdioma } from "@/lib/i18n/server";
+import {
+  obtenerTextosFavoritos,
+  formatearTextoFavoritos,
+  type TextosFavoritos,
+} from "@/lib/i18n/favoritos";
 import { Suspense } from "react";
 import {
   COLUMNAS_FAVORITOS,
@@ -22,24 +28,24 @@ type Props = {
 
 const LISTAS: {
   id: string;
-  titulo: string;
+  titulo: keyof TextosFavoritos["listas"];
   tipo: TipoFavorito;
   vistas: boolean;
 }[] = [
   {
     id: "peliculas",
-    titulo: "Películas por ver",
+    titulo: "peliculas",
     tipo: "movie",
     vistas: false,
   },
-  { id: "series", titulo: "Series por ver", tipo: "tv", vistas: false },
+  { id: "series", titulo: "series", tipo: "tv", vistas: false },
   {
     id: "peliculas-vistas",
-    titulo: "Películas vistas",
+    titulo: "peliculas-vistas",
     tipo: "movie",
     vistas: true,
   },
-  { id: "series-vistas", titulo: "Series vistas", tipo: "tv", vistas: true },
+  { id: "series-vistas", titulo: "series-vistas", tipo: "tv", vistas: true },
 ];
 
 export default function FavoritosPage(props: Props) {
@@ -54,6 +60,8 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
   const { salaId } = await params;
   const query = await searchParams;
   const { supabase, user, sala } = await contextoFavoritos(salaId);
+  const idioma = await obtenerIdioma();
+  const t = obtenerTextosFavoritos(idioma);
   const ruta = `/salas/${salaId}/favoritos`;
   const activa = LISTAS.find((lista) => lista.id === query.lista);
   const solicitada = Number(query.pagina ?? 1);
@@ -81,7 +89,7 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
       .order("id", { ascending: false })
       .range(desde, desde + cantidad - 1);
     if (error)
-      throw new Error("No se pudieron cargar los favoritos de la sala.");
+      throw new Error(t.errorCargarFavoritos);
     return { titulos: (data ?? []) as Favorito[], total: count ?? 0 };
   }
 
@@ -100,7 +108,7 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
   const participantes = [sala.owner_id, sala.guest_id as string];
   const pareja =
     nombres.find((persona) => persona.user_id !== user.id)?.display_name ??
-    "tu pareja";
+    t.pareja;
 
   function tarjeta(item: Favorito) {
     return (
@@ -108,13 +116,14 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
         item={item}
         nombres={nombres}
         usuarioId={user.id}
+        idioma={idioma}
         participantes={participantes}
       />
     );
   }
 
   return (
-    <main className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-6 text-white sm:px-8 sm:pt-10">
+    <main lang={idioma} className="relative isolate min-h-dvh overflow-x-clip bg-black px-5 pb-12 pt-6 text-white sm:px-8 sm:pt-10">
       <EstadoSala
         salaId={salaId}
         usuarioId={user.id}
@@ -132,23 +141,23 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
         <EncabezadoCartelera>
           <Link
             href={`/salas/${salaId}/cartelera#inicio-cartelera`}
-            aria-label="CineDuo, inicio de la cartelera"
+            aria-label={t.inicioCartelera}
             className="rounded-md text-2xl font-extrabold tracking-[-0.07em] focus-visible:outline-2 focus-visible:outline-[#ff6474]"
           >
             Cine<span className="text-[#ff4354]">Duo</span>
           </Link>
-          <MenuCuenta salaId={salaId} />
+          <MenuCuenta salaId={salaId} idioma={idioma} />
         </EncabezadoCartelera>
         <h1 className="mt-6 text-3xl font-extrabold tracking-tight sm:text-5xl">
-          Favoritos
+          {t.titulo}
         </h1>
-        <p className="mt-2 text-sm text-zinc-300">Tu colección con {pareja}.</p>
+        <p className="mt-2 text-sm text-zinc-300">{formatearTextoFavoritos(t.coleccion, { nombre: pareja })}</p>
         <div className="mt-8 space-y-9">
           {resumen.map((lista) => (
             <section key={lista.id} aria-labelledby={`lista-${lista.id}`}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 id={`lista-${lista.id}`} className="text-lg font-bold">
-                  {lista.titulo}{" "}
+                  {t.listas[lista.titulo]}{" "}
                   <span className="text-sm font-normal text-zinc-400">
                     ({lista.total})
                   </span>
@@ -160,15 +169,15 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
                     prefetch={false}
                     className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-[#ff6474]"
                   >
-                    Ver todas
+                    {t.verTodas}
                   </Link>
                 )}
               </div>
               {lista.titulos.length === 0 ? (
                 <p className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-sm text-zinc-400">
                   {lista.vistas
-                    ? "Aquí aparecerán los títulos que marquen como vistos."
-                    : "Agreguen títulos con el corazón desde la cartelera."}
+                    ? t.vaciaVistas
+                    : t.vaciaPendientes}
                 </p>
               ) : (
                 <ul className="flex snap-x snap-proximity gap-4 overflow-x-auto p-1 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -189,7 +198,8 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
       {activa && ampliada && (
         <VentanaLista
           key={activa.id}
-          titulo={activa.titulo}
+          idioma={idioma}
+          titulo={t.listas[activa.titulo]}
           regreso={ruta}
           pagina={pagina}
         >
@@ -200,11 +210,11 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
               ))}
             </div>
           ) : (
-            <p className="text-sm text-zinc-400">Esta página está vacía.</p>
+            <p className="text-sm text-zinc-400">{t.paginaVacia}</p>
           )}
           {(pagina > 1 || pagina * 24 < ampliada.total) && (
             <nav
-              aria-label="Páginas de la lista"
+              aria-label={t.paginasLista}
               className="mt-6 flex items-center gap-3 text-sm"
             >
               {pagina > 1 && (
@@ -214,10 +224,10 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
                   scroll={false}
                   className="min-h-11 rounded-xl border border-zinc-700 px-3 py-3 text-[#ff6474]"
                 >
-                  ← Anterior
+                  {t.anterior}
                 </Link>
               )}
-              <span className="text-zinc-400">Página {pagina}</span>
+              <span className="text-zinc-400">{formatearTextoFavoritos(t.pagina, { numero: pagina })}</span>
               {pagina * 24 < ampliada.total && (
                 <Link
                   href={`${ruta}?lista=${activa.id}&pagina=${pagina + 1}`}
@@ -225,7 +235,7 @@ async function ContenidoFavoritos({ params, searchParams }: Props) {
                   scroll={false}
                   className="ml-auto min-h-11 rounded-xl border border-zinc-700 px-3 py-3 text-[#ff6474]"
                 >
-                  Siguiente →
+                  {t.siguiente}
                 </Link>
               )}
             </nav>

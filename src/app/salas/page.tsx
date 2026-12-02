@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +16,7 @@ import {
 import EstadoSala from "./estado-sala";
 import Invitacion from "./invitacion";
 import BotonBorrarSala from "./boton-borrar-sala";
+import SelectorPlataformas from "./selector-plataformas";
 import MenuCuenta from "../components/menu-cuenta";
 
 type Props = {
@@ -173,55 +173,12 @@ async function ContenidoSalas({ searchParams }: Props) {
                 </p>
 
                 {plataformas.length > 0 ? (
-                  <div className="mt-6 grid grid-cols-2 gap-3 min-[360px]:grid-cols-3">
-                    {plataformas.map((plataforma) => (
-                      <label
-                        key={plataforma.id}
-                        className="relative flex min-h-28 min-w-0 cursor-pointer flex-col items-center
-                               justify-center gap-2 rounded-2xl border border-zinc-800
-                               bg-zinc-950 px-2 pb-3 pt-6 text-center
-                               has-checked:border-[#ff4354] has-checked:bg-[#24090e]
-                               has-focus-visible:outline-2 has-focus-visible:outline-offset-2
-                               has-focus-visible:outline-[#ff6474] motion-safe:transition-colors"
-                      >
-                        <input
-                          type="checkbox"
-                          name="plataformas"
-                          value={plataforma.id}
-                          defaultChecked={
-                            miSeleccion?.provider_ids.includes(plataforma.id) ??
-                            false
-                          }
-                          className="peer sr-only"
-                        />
-
-                        <span
-                          aria-hidden="true"
-                          className="absolute right-2 top-2 grid size-5 place-items-center
-                                 rounded-full border border-zinc-600 text-xs font-bold
-                                 text-transparent peer-checked:border-[#ff4354]
-                                 peer-checked:bg-[#ff4354] peer-checked:text-black"
-                        >
-                          ✓
-                        </span>
-
-                        {plataforma.logo && (
-                          <Image
-                            src={`https://image.tmdb.org/t/p/w92${plataforma.logo}`}
-                            alt=""
-                            width={44}
-                            height={44}
-                            unoptimized
-                            className="rounded-xl"
-                          />
-                        )}
-
-                        <span className="w-full break-words text-xs font-semibold leading-snug text-zinc-100">
-                          {plataforma.nombre}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
+                  <SelectorPlataformas
+                    key={`${room.id}-${codigoPais}`}
+                    plataformas={plataformas}
+                    seleccionInicial={miSeleccion?.provider_ids ?? []}
+                    idioma={idioma}
+                  />
                 ) : (
                   <p role="status" className="mt-5 text-sm text-zinc-300">
                     {t.errorCargarPlataformas}

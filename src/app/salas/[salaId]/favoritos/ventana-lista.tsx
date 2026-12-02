@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import type { Idioma } from "@/lib/i18n/config";
+import { obtenerTextosFavoritos } from "@/lib/i18n/favoritos";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
@@ -9,12 +11,15 @@ export default function VentanaLista({
   regreso,
   pagina,
   children,
+  idioma = "es",
 }: {
   titulo: string;
   regreso: string;
   pagina: number;
   children: ReactNode;
+  idioma?: Idioma;
 }) {
+  const t = obtenerTextosFavoritos(idioma);
   const dialogo = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const contenido = useRef<HTMLDivElement>(null);
@@ -41,6 +46,7 @@ export default function VentanaLista({
 
   return (
     <dialog
+      lang={idioma}
       ref={dialogo}
       aria-labelledby="titulo-lista"
       onCancel={(evento) => {
@@ -61,7 +67,7 @@ export default function VentanaLista({
             href={regreso}
             replace
             scroll={false}
-            aria-label="Cerrar lista"
+            aria-label={t.cerrarLista}
             className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-zinc-700 text-2xl focus-visible:outline-2 focus-visible:outline-[#ff4354]"
           >
             ×

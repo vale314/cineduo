@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { obtenerIdioma } from "@/lib/i18n/server";
+import { obtenerTextosFavoritos } from "@/lib/i18n/favoritos";
 import { contextoFavoritos } from "@/lib/favoritos";
 import { obtenerTituloParaLista } from "@/lib/tmdb/cartelera";
 
@@ -10,6 +12,7 @@ export async function modificarFavorito(
   _anterior: ResultadoFavorito,
   form: FormData,
 ): Promise<ResultadoFavorito> {
+  const t = obtenerTextosFavoritos(await obtenerIdioma());
   const salaId = String(form.get("sala") ?? "");
   const tipo = form.get("tipo");
   const id = Number(form.get("titulo"));
@@ -27,7 +30,7 @@ export async function modificarFavorito(
     (accion === "calificar" &&
       (!Number.isInteger(rating) || rating! < 1 || rating! > 5))
   ) {
-    return { error: "Revisa los datos e inténtalo otra vez.", mensaje: "" };
+    return { error: t.errorDatos, mensaje: "" };
   }
 
   // La autorización se realiza antes de consultar TMDB y también dentro de la función SQL.
@@ -47,14 +50,14 @@ export async function modificarFavorito(
     if (error) {
       console.error("Error al modificar favoritos:", error.code, error.message);
       return {
-        error: "No pudimos guardar el cambio. Recarga e inténtalo otra vez.",
+        error: t.errorGuardar,
         mensaje: "",
       };
     }
   } catch (error) {
     console.error("Error al guardar el título:", error);
     return {
-      error: "No pudimos cargar el título para guardarlo. Inténtalo otra vez.",
+      error: t.errorCargarTitulo,
       mensaje: "",
     };
   }
@@ -63,14 +66,14 @@ export async function modificarFavorito(
   revalidatePath(`/salas/${salaId}/cartelera`);
   return {
     error: "",
-    mensaje:
-      accion === "calificar" ? "Calificación guardada." : "Cambio guardado.",
+    mensaje: accion === "calificar" ? t.calificacionGuardada : t.cambioGuardado,
   };
 }
 
 export async function guardarVistaConCalificacion(
   form: FormData,
 ): Promise<ResultadoFavorito> {
+  const t = obtenerTextosFavoritos(await obtenerIdioma());
   const salaId = String(form.get("sala") ?? "");
   const tipo = form.get("tipo");
   const id = Number(form.get("titulo"));
@@ -85,7 +88,7 @@ export async function guardarVistaConCalificacion(
     rating < 1 ||
     rating > 5
   ) {
-    return { error: "Selecciona de 1 a 5 estrellas.", mensaje: "" };
+    return { error: t.errorEstrellas, mensaje: "" };
   }
 
   const { supabase } = await contextoFavoritos(salaId);
@@ -110,7 +113,7 @@ export async function guardarVistaConCalificacion(
         errorVista.message,
       );
       return {
-        error: "No pudimos marcarla como vista. Inténtalo otra vez.",
+        error: t.errorMarcarVista,
         mensaje: "",
       };
     }
@@ -130,19 +133,18 @@ export async function guardarVistaConCalificacion(
         errorNota.message,
       );
       return {
-        error:
-          "Ya está marcada como vista. Falta guardar tu calificación. Pulsa Listo para reintentar.",
+        error: t.errorGuardarNota,
         mensaje: "",
       };
     }
   } catch (error) {
     console.error("Error al confirmar la película vista:", error);
     return {
-      error: "No pudimos confirmar el guardado. Pulsa Listo para reintentar.",
+      error: t.errorConfirmarReintento,
       mensaje: "",
     };
   }
 
   // La ventana solicita los datos actualizados después de terminar la animación de cierre.
-  return { error: "", mensaje: "Película y calificación guardadas." };
+  return { error: "", mensaje: t.vistaGuardada };
 }

@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { obtenerIdioma } from "@/lib/i18n/server";
+import {
+  obtenerTextosFavoritos,
+  formatearTextoFavoritos,
+} from "@/lib/i18n/favoritos";
 import {
   COLUMNAS_FAVORITOS,
   contextoFavoritos,
@@ -17,6 +22,8 @@ export default async function AccionesTitulo({
   tituloId: number;
 }) {
   const { supabase, user } = await contextoFavoritos(salaId);
+  const idioma = await obtenerIdioma();
+  const t = obtenerTextosFavoritos(idioma);
   const [{ data, error }, nombres] = await Promise.all([
     supabase
       .from("room_titles")
@@ -28,20 +35,21 @@ export default async function AccionesTitulo({
     nombresFavoritos(salaId, supabase),
   ]);
   if (error)
-    throw new Error("No se pudo cargar el estado del título en favoritos.");
+    throw new Error(t.errorCargarEstado);
   const guardado = data as Favorito | null;
   const nombre =
     nombres.find((persona) => persona.user_id === guardado?.added_by)
-      ?.display_name ?? "Un participante";
+      ?.display_name ?? t.participante;
   const calificacion = guardado?.room_title_ratings.find(
     (fila) => fila.user_id === user.id,
   )?.rating;
 
   return (
-    <div className="mt-5 space-y-3 text-left">
+    <div lang={idioma} className="mt-5 space-y-3 text-left">
       <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
         {(!guardado || !guardado.watched_at) && (
           <FormularioFavorito
+            idioma={idioma}
             salaId={salaId}
             tipo={tipo}
             tituloId={tituloId}
@@ -50,11 +58,12 @@ export default async function AccionesTitulo({
             <span aria-hidden="true" className="text-lg text-[#ff4354]">
               {guardado ? "♥" : "♡"}
             </span>
-            {guardado ? "Quitar de Por ver" : "Agregar a favoritos"}
+            {guardado ? t.quitarPorVer : t.agregarFavoritos}
           </FormularioFavorito>
         )}
         {guardado && (
           <FormularioFavorito
+            idioma={idioma}
             salaId={salaId}
             tipo={tipo}
             tituloId={tituloId}
@@ -63,25 +72,26 @@ export default async function AccionesTitulo({
             poster={guardado.poster_path}
             calificacionInicial={calificacion}
           >
-            {guardado.watched_at ? "Regresar a Por ver" : "Marcar como vista"}
+            {guardado.watched_at ? t.regresarPorVer : t.marcarVista}
           </FormularioFavorito>
         )}
         <Link
           href={`/salas/${salaId}/favoritos`}
           className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[#ff6474]"
         >
-          Ver favoritos
+          {t.verFavoritos}
         </Link>
       </div>
       {guardado && (
         <p className="text-center text-xs text-zinc-400 sm:text-left">
-          Agregada por {nombre}
+          {formatearTextoFavoritos(t.agregadaPor, { nombre })}
         </p>
       )}
       {guardado?.watched_at && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
-          <p className="mb-2 text-sm font-semibold">Tu calificación</p>
+          <p className="mb-2 text-sm font-semibold">{t.tuCalificacion}</p>
           <FormularioFavorito
+            idioma={idioma}
             salaId={salaId}
             tipo={tipo}
             tituloId={tituloId}
@@ -94,7 +104,7 @@ export default async function AccionesTitulo({
                   type="submit"
                   name="rating"
                   value={valor}
-                  aria-label={`Calificar con ${valor} de 5 estrellas`}
+                  aria-label={formatearTextoFavoritos(t.calificarEstrellas, { numero: valor })}
                   aria-pressed={calificacion === valor}
                   className={`flex size-11 items-center justify-center rounded-lg text-2xl focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 ${valor <= (calificacion ?? 0) ? "text-[#ff4354]" : "text-zinc-500"}`}
                 >

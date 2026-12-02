@@ -1,4 +1,10 @@
 import Image from "next/image";
+import type { Idioma } from "@/lib/i18n/config";
+import {
+  obtenerTextosFavoritos,
+  formatearTextoFavoritos,
+} from "@/lib/i18n/favoritos";
+
 import Link from "next/link";
 import type { Favorito, Participante } from "@/lib/favoritos";
 import FormularioFavorito from "./formulario-favorito";
@@ -8,15 +14,18 @@ export default function TarjetaFavorito({
   nombres,
   usuarioId,
   participantes,
+  idioma = "es",
 }: {
   item: Favorito;
   nombres: Participante[];
   usuarioId: string;
   participantes: string[];
+  idioma?: Idioma;
 }) {
+  const t = obtenerTextosFavoritos(idioma);
   const nombreAgrego =
     nombres.find((persona) => persona.user_id === item.added_by)
-      ?.display_name ?? "Un participante";
+      ?.display_name ?? t.participante;
   const miNota = item.room_title_ratings.find(
     (fila) => fila.user_id === usuarioId,
   )?.rating;
@@ -24,7 +33,7 @@ export default function TarjetaFavorito({
   if (item.media_type === "tv") filtros.set("tipo", "series");
 
   return (
-    <article className="min-w-0">
+    <article lang={idioma} className="min-w-0">
       <Link
         href={`/salas/${item.room_id}/cartelera?${filtros}`}
         prefetch={false}
@@ -46,50 +55,51 @@ export default function TarjetaFavorito({
           {item.title}
         </h3>
       </Link>
-      <p className="mt-1 text-xs text-zinc-400">Agregada por {nombreAgrego}</p>
+      <p className="mt-1 text-xs text-zinc-400">{formatearTextoFavoritos(t.agregadaPor, { nombre: nombreAgrego })}</p>
       {item.watched_at && (
         <div className="mt-3 space-y-1">
           {participantes.map((id) => {
             const nombre =
               nombres.find((persona) => persona.user_id === id)?.display_name ??
-              "Tu pareja";
+              t.nombrePareja;
             const nota = item.room_title_ratings.find(
               (fila) => fila.user_id === id,
             )?.rating;
             return (
               <p key={id} className="break-words text-xs text-zinc-300">
                 <span className="font-semibold">
-                  {id === usuarioId ? "Tú" : nombre}
+                  {id === usuarioId ? t.tu : nombre}
                 </span>
                 {" · "}
                 {nota ? (
                   <span
-                    aria-label={`${nota} de 5 estrellas`}
+                    aria-label={formatearTextoFavoritos(t.estrellas, { numero: nota })}
                     className="whitespace-nowrap text-[#ff6474]"
                   >
                     {"★".repeat(nota)}
                     {"☆".repeat(5 - nota)}
                   </span>
                 ) : (
-                  "Sin calificar"
+                  t.sinCalificar
                 )}
               </p>
             );
           })}
           <FormularioFavorito
+            idioma={idioma}
             salaId={item.room_id}
             tipo={item.media_type}
             tituloId={item.tmdb_id}
             accion="calificar"
           >
-            <div className="flex flex-wrap" aria-label="Tu calificación">
+            <div className="flex flex-wrap" aria-label={t.tuCalificacion}>
               {[1, 2, 3, 4, 5].map((valor) => (
                 <button
                   key={valor}
                   type="submit"
                   name="rating"
                   value={valor}
-                  aria-label={`Calificar con ${valor} de 5 estrellas`}
+                  aria-label={formatearTextoFavoritos(t.calificarEstrellas, { numero: valor })}
                   aria-pressed={miNota === valor}
                   className={`flex min-h-11 min-w-7 flex-1 items-center justify-center rounded-md text-xl focus-visible:outline-2 focus-visible:outline-white disabled:opacity-50 ${valor <= (miNota ?? 0) ? "text-[#ff4354]" : "text-zinc-500"}`}
                 >
@@ -102,6 +112,7 @@ export default function TarjetaFavorito({
       )}
       <div className="mt-2">
         <FormularioFavorito
+          idioma={idioma}
           salaId={item.room_id}
           tipo={item.media_type}
           tituloId={item.tmdb_id}
@@ -110,19 +121,20 @@ export default function TarjetaFavorito({
           poster={item.poster_path}
           calificacionInicial={miNota}
         >
-          {item.watched_at ? "Volver a Por ver" : "Marcar como vista"}
+          {item.watched_at ? t.volverPorVer : t.marcarVista}
         </FormularioFavorito>
       </div>
       {!item.watched_at && (
         <div className="mt-1">
           <FormularioFavorito
+            idioma={idioma}
             salaId={item.room_id}
             tipo={item.media_type}
             tituloId={item.tmdb_id}
             accion="quitar"
             className="min-h-11 w-full rounded-lg px-2 text-xs font-semibold text-zinc-400 hover:text-white focus-visible:outline-2 focus-visible:outline-[#ff4354]"
           >
-            Quitar de la lista
+            {t.quitarLista}
           </FormularioFavorito>
         </div>
       )}
